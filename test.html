@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AFAD Test</title></head>
+<body style="font:16px system-ui;padding:16px">
+<h3>AFAD bağlantı testi</h3>
+<pre id="s" style="white-space:pre-wrap">Deneniyor…</pre>
+<script>
+const s=document.getElementById('s');
+const u='https://deprem.afad.gov.tr/apiv2/event/filter?start=2026-12-16T00:00:00&end=2026-12-17T23:59:59&limit=5&orderby=timedesc';
+fetch(u).then(r=>{s.textContent='Cevap geldi. Durum: '+r.status;return r.json()})
+.then(d=>{s.textContent+='\nKayıt sayısı: '+d.length+'\nİlk kayıt: '+d[0].location+' M'+d[0].magnitude})
+.catch(e=>{s.textContent='HATA: '+e.message})
+</script></body></html>
