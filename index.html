@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1424">
+<title>AfetPusula | Türkiye Afet Bilgi Haritası</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--bg:#0b1424;--panel:#121f33;--panel2:#192a43;--line:#2b405d;--muted:#a6b6ca;--text:#f2f6fc;--green:#5bd6ad;--amber:#f4c86d;--red:#ff817e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+header{padding:16px max(18px,calc((100vw - 1240px)/2));border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;background:#0d192b}
+.logo{font-size:21px;font-weight:850}.logo b{color:var(--green)}.sub,.muted{font-size:12px;color:var(--muted)}
+main{max-width:1240px;margin:22px auto;padding:0 16px}.intro{margin:0 0 16px}.intro h1{font-size:clamp(23px,4vw,32px);margin:0 0 5px}.intro p{margin:0;color:var(--muted)}
+.grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(320px,.85fr);gap:15px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden;min-width:0}
+.head{padding:13px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:8px}.head h2{font-size:15px;margin:0}
+#map{height:590px;background:#dbe4e8}.mapfoot{padding:9px 13px;color:var(--muted);font-size:11px;border-top:1px solid var(--line)}
+.side{padding:14px;display:grid;gap:12px;align-content:start}.field{display:grid;gap:6px}.field label{font-size:12px;color:var(--muted)}
+input{width:100%;background:#0b1728;border:1px solid #344b69;border-radius:9px;color:var(--text);padding:11px;font:inherit;min-width:0}
+button{background:var(--green);border:0;border-radius:9px;padding:10px 12px;color:#06231a;font-weight:750;cursor:pointer}button.secondary{background:#243953;border:1px solid #3b5574;color:var(--text)}button:disabled{opacity:.5;cursor:wait}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row button{flex:1}.place{padding:12px;background:var(--panel2);border:1px solid var(--line);border-radius:11px}.place strong{font-size:19px;display:block}.place span{font-size:11px;color:var(--muted)}
+.section-title{font-weight:750;font-size:13px;margin:2px 0 0}.cards{display:grid;gap:8px}.item{border:1px solid var(--line);background:#0e1a2c;border-radius:10px;padding:10px 11px}.itemtop{display:flex;justify-content:space-between;gap:8px;align-items:center}.item p{margin:5px 0 0;color:var(--muted);font-size:12px}.pill{font-size:10px;padding:3px 7px;border-radius:20px;white-space:nowrap}.ok{background:#174333;color:#a6f0d4}.warn{background:#514224;color:#ffe09b}.danger{background:#512a31;color:#ffb1ad}.neutral{background:#263a54;color:#d5e1f0}
+.status{font-size:11px;color:var(--muted);min-height:16px}.quake{display:flex;justify-content:space-between;gap:10px}.mag{font-size:18px;font-weight:850;color:var(--amber);min-width:45px;text-align:right}
+.notice{font-size:11px;color:#e8d59e;background:#302b1e;border:1px solid #5b4e2d;border-radius:10px;padding:10px}
+.sourcegrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.source{padding:10px;border:1px solid var(--line);border-radius:10px;background:#0e1a2c}.source a{color:#86e0c4;text-decoration:none;font-weight:700}.source p{font-size:11px;color:var(--muted);margin:4px 0 0}
+footer{max-width:1240px;margin:14px auto 25px;padding:0 16px;color:var(--muted);font-size:11px}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#14243a;color:#f2f6fc}
+@media(max-width:850px){.grid{grid-template-columns:1fr}#map{height:430px}header{padding:14px 16px}.sourcegrid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><div><div class="logo">◈ Afet<b>Pusula</b></div><div class="sub">Türkiye için afet farkındalık ve bilgi haritası</div></div><div class="sub">Canlı veri bağlantılı</div></header>
+<main>
+<div class="intro"><h1>Konumunu seç, güncel bilgileri incele.</h1><p>Haritaya dokun, adres ara veya konumunu paylaş. Deprem kayıtları AFAD'dan, hava durumu açık veri servisinden alınır.</p></div>
+<div class="grid">
+<section class="panel"><div class="head"><h2>Türkiye haritası</h2><span class="sub" id="mapstatus">Yükleniyor…</span></div><div id="map"></div><div class="mapfoot">Harita © OpenStreetMap · Deprem noktaları AFAD'ın son 24 saatlik kayıtlarından yüklenir (küçük depremler dahil). Haritaya dokunarak konum seç.</div></section>
+<aside class="panel"><div class="head"><h2>Seçili konum</h2><span class="sub" id="updated">Henüz güncellenmedi</span></div><div class="side">
+<div class="field"><label for="search">İl, ilçe veya adres ara</label><div class="row"><input id="search" placeholder="Örn. Bodrum, Muğla"><button id="searchBtn">Ara</button></div></div>
+<div class="row"><button id="locate">Konumumu kullan</button><button class="secondary" id="refresh">Yenile</button></div>
+<div class="place"><strong id="placename">Konum seçilmedi</strong><span id="coords">Haritaya dokun veya arama yap.</span></div>
+<div class="status" id="status" aria-live="polite">Başlamak için bir konum seç.</div>
+<div><div class="section-title">Hava durumu göstergeleri</div><div class="cards" id="weather"><div class="item"><p>Konum seçildiğinde sıcaklık, yağış ve rüzgâr bilgisi burada gösterilir.</p></div></div></div>
+<div><div class="section-title">Yakındaki son depremler</div><div class="muted">AFAD kayıtlarından, seçili konumun 250 km çevresindeki son 24 saat (yalnızca Türkiye).</div><div class="cards" id="quakes"><div class="item"><p>Konum seçilmesini bekliyor.</p></div></div></div>
+<div><div class="section-title">Afet tehlikesi hakkında resmî kaynaklar</div><div class="sourcegrid">
+<div class="source"><a href="https://tdth.afad.gov.tr/" target="_blank" rel="noopener">AFAD Deprem Tehlike Haritası ↗</a><p>Deprem tehlikesini adres/koordinat düzeyinde incelemek için.</p></div>
+<div class="source"><a href="https://www.mgm.gov.tr/" target="_blank" rel="noopener">Meteoroloji ↗</a><p>Resmî meteorolojik tahmin ve uyarılar.</p></div>
+<div class="source"><a href="https://www.afad.gov.tr/" target="_blank" rel="noopener">AFAD ↗</a><p>Afet duyuruları ve hazırlık bilgileri.</p></div>
+<div class="source"><a href="https://www.ogm.gov.tr/" target="_blank" rel="noopener">Orman Genel Müdürlüğü ↗</a><p>Orman yangını duyuruları ve bilgilendirme.</p></div>
+</div></div>
+<div class="notice">Bu site deprem tahmini yapmaz ve tek başına güvenlik kararı vermek için kullanılamaz. Hava göstergeleri tek başına sel, heyelan, çığ veya yangın riski sınıflandırması değildir. Resmî uyarıları takip et; acil durumda 112'yi ara.</div>
+</div></aside></div>
+</main>
+<footer>Veri kaynakları: AFAD Deprem Servisi, Open-Meteo, OpenStreetMap/Nominatim. Üçüncü taraf servisler geçici olarak erişilemez olabilir; veri yoksa arayüz bunu belirtir. Resmî tehlike değerlendirmelerinde yetkili kurum haritaları esas alınmalıdır.</footer>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const $=id=>document.getElementById(id);let map,pin,quakeLayer,selected=null;
+function status(s){$('status').textContent=s}
+function safe(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function setLocation(lat,lon,name='Haritadan seçilen nokta'){
+ selected={lat,lon,name};$('placename').textContent=name;$('coords').textContent=`Enlem ${lat.toFixed(4)} · Boylam ${lon.toFixed(4)}`;
+ if(pin)pin.remove();pin=L.marker([lat,lon]).addTo(map).bindPopup(safe(name)).openPopup();map.setView([lat,lon],8);status('Konum seçildi; canlı veriler yükleniyor…');loadWeather();loadQuakes();
+}
+function km(a,b,c,d){const R=6371,rad=x=>x*Math.PI/180,x=rad(c-a),y=rad(d-b),h=Math.sin(x/2)**2+Math.cos(rad(a))*Math.cos(rad(c))*Math.sin(y/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+async function loadWeather(){if(!selected)return;const {lat,lon}=selected;$('weather').innerHTML='<div class="item"><p>Hava verisi yükleniyor…</p></div>';
+try{const u=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_gusts_10m&hourly=precipitation_probability&forecast_days=1&timezone=auto`;const r=await fetch(u);if(!r.ok)throw Error('Hava servisine erişilemedi');const d=await r.json(),c=d.current,peak=Math.max(0,...(d.hourly?.precipitation_probability||[]).slice(0,12));$('weather').innerHTML=`<div class="item"><div class="itemtop"><b>Sıcaklık</b><span class="pill neutral">${c.temperature_2m} °C</span></div><p>Bağıl nem: %${c.relative_humidity_2m}</p></div><div class="item"><div class="itemtop"><b>Yağış</b><span class="pill neutral">${c.precipitation} mm</span></div><p>12 saatte saatlik yağış olasılığının en yüksek değeri: %${peak}</p></div><div class="item"><div class="itemtop"><b>Rüzgâr</b><span class="pill neutral">${c.wind_speed_10m} km/sa</span></div><p>Rüzgâr hamlesi: ${c.wind_gusts_10m} km/sa</p></div>`}
+catch(e){$('weather').innerHTML=`<div class="item"><p>Hava verisi alınamadı. Bağlantıyı kontrol edip Yenile'ye bas.</p></div>`}}
+async function loadQuakes(){if(!selected)return;$('quakes').innerHTML='<div class="item"><p>AFAD deprem kayıtları yükleniyor…</p></div>';
+try{const r=await fetch('/api/afad');if(!r.ok)throw Error();const data=await r.json();if(!Array.isArray(data))throw Error();
+const list=data.filter(q=>q.country==='Türkiye').map(q=>({q,lat:parseFloat(q.latitude),lon:parseFloat(q.longitude),mag:parseFloat(q.magnitude),depth:parseFloat(q.depth),t:new Date(q.date+'Z')})).filter(x=>isFinite(x.lat)&&isFinite(x.lon)).map(x=>({...x,d:km(selected.lat,selected.lon,x.lat,x.lon)})).filter(x=>x.d<=250).sort((a,b)=>b.t-a.t);
+if(quakeLayer)quakeLayer.remove();quakeLayer=L.layerGroup().addTo(map);
+list.forEach(x=>L.circleMarker([x.lat,x.lon],{radius:Math.max(4,Math.min(14,(isFinite(x.mag)?x.mag:1)*2.5)),color:'#ffad65',fillColor:'#f26c55',fillOpacity:.78}).bindPopup(`<b>${isFinite(x.mag)?x.mag.toFixed(1):'?'} büyüklük</b><br>${safe(x.q.location)}<br>Derinlik: ${isFinite(x.depth)?x.depth:'?'} km<br>${x.t.toLocaleString('tr-TR')}`).addTo(quakeLayer));
+$('quakes').innerHTML=list.length?`<div class="muted">${list.length} kayıt bulundu, en yeni ${Math.min(15,list.length)} tanesi listeleniyor. Tüm kayıtlar haritada işaretlidir.</div>`+list.slice(0,15).map(x=>`<div class="item"><div class="quake"><div><b>${safe(x.q.location)}</b><p>${x.t.toLocaleString('tr-TR')} · ${Math.round(x.d)} km uzakta · Derinlik ${isFinite(x.depth)?x.depth:'?'} km</p></div><div class="mag">${isFinite(x.mag)?x.mag.toFixed(1):'?'}</div></div></div>`).join(''):'<div class="item"><p>AFAD son 24 saat kayıtlarında 250 km içinde deprem bulunamadı. Bu, deprem olmayacağı anlamına gelmez.</p></div>'}
+catch(e){$('quakes').innerHTML='<div class="item"><p>AFAD deprem verisi alınamadı. Biraz sonra yeniden dene.</p></div>'}
+$('updated').textContent='Güncelleme '+new Date().toLocaleTimeString('tr-TR');status('Veri sorgusu tamamlandı.')}
+async function search(){const q=$('search').value.trim();if(!q)return;const b=$('searchBtn');b.disabled=true;status('Konum aranıyor…');try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=tr&q='+encodeURIComponent(q));if(!r.ok)throw Error();const d=await r.json();if(!d.length)throw Error('Konum bulunamadı.');setLocation(+d[0].lat,+d[0].lon,d[0].display_name.split(',').slice(0,2).join(','))}catch(e){status('Konum bulunamadı veya arama servisine erişilemiyor.')}finally{b.disabled=false}}
+$('searchBtn').onclick=search;$('search').addEventListener('keydown',e=>{if(e.key==='Enter')search()});
+$('locate').onclick=()=>{if(!navigator.geolocation){status('Tarayıcı konum özelliğini desteklemiyor.');return}status('Konum izni bekleniyor…');navigator.geolocation.getCurrentPosition(p=>setLocation(p.coords.latitude,p.coords.longitude,'Mevcut konum'),()=>status('Konum alınamadı. HTTPS ve konum iznini kontrol et.'),{enableHighAccuracy:true,timeout:12000})};
+$('refresh').onclick=()=>{if(!selected){status('Önce haritadan konum seç veya arama yap.');return}status('Veriler yenileniyor…');loadWeather();loadQuakes()};
+if(window.L){map=L.map('map').setView([39,35],5.7);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(map);map.on('click',e=>setLocation(e.latlng.lat,e.latlng.lng));$('mapstatus').textContent='Harita hazır'}else{$('mapstatus').textContent='Harita yüklenemedi';status('İnternet bağlantısını kontrol et.')}
+</script>
+</body></html>
