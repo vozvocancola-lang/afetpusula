@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Satranç Atölyesi</title>
+<meta name="claude:search" content="Farklı satranç çeşitleri oynanan Türkçe bir oyun sayfası: klasik, piyon savaşı, Chess960, sürü, atom, ters satranç ve daha fazlası. İki kişi aynı cihazda ya da bilgisayara karşı oynanır.">
+<style>
+:root{color-scheme:light;--bg:#f3f1f6;--ink:#241f31;--card:#fff;--l:#ecd3a8;--d:#9a6138;--acc:#6d3fc4;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#1c1827;--ink:#f0edf7;--card:#2c2640;--acc:#b79cff}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#1c1827;--ink:#f0edf7;--card:#2c2640;--acc:#b79cff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:480px;margin:auto;padding:14px}
+h1{font:800 22px system-ui,sans-serif;margin:0 0 10px;text-align:center}
+select,button{font:inherit;color:var(--ink);background:var(--card);border:0;border-radius:12px;padding:12px;font-weight:600;box-shadow:0 2px 0 #0004}
+button:disabled{opacity:.45}
+select{width:100%}
+#kural{min-height:3em;margin:8px 0}
+#tahta{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));aspect-ratio:1;width:100%;touch-action:manipulation;user-select:none;-webkit-user-select:none;border:6px solid #4a2c17;border-radius:10px;overflow:hidden}
+.k{display:flex;align-items:center;justify-content:center;font-size:min(10vw,48px);line-height:1;cursor:pointer;background:var(--l);border:0;padding:0;border-radius:0;min-width:0;min-height:0;overflow:hidden;font-family:"Segoe UI Symbol","Noto Sans Symbols2",serif}
+.k.d{background:var(--d)}
+.k.tepe{box-shadow:inset 0 0 0 3px gold}
+.k.son{background-image:linear-gradient(#ffd54a66,#ffd54a66)}
+.k.sec{box-shadow:inset 0 0 0 4px var(--acc)}
+.k.git{background-image:radial-gradient(circle,#5b2fb5cc 17%,transparent 19%)}
+.w{color:#fff;text-shadow:0 0 2px #000,0 0 2px #000,0 1px 2px #000}.b{color:#111;text-shadow:0 0 2px #fff8}
+#durum{font-weight:700;margin:10px 0;color:var(--acc)}
+.sira{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}.sira button{flex:1}
+.saat{display:flex;gap:8px;margin:8px 0;font-weight:700;font-size:18px;font-variant-numeric:tabular-nums}
+.saat span{flex:1;background:var(--card);border-radius:12px;padding:10px 14px;text-align:center}
+#terfi{display:flex;gap:8px;margin-top:8px}#terfi button{flex:1;font-size:32px}#terfi:empty{display:none}
+#liste{margin-top:8px;background:var(--card);border-radius:12px;padding:10px;min-height:3em;max-height:9em;overflow:auto;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<main>
+<h1>Satranç Atölyesi</h1>
+<div class="sira"><button id="kur">Online oda kur</button><input id="kod" placeholder="Oda kodu" aria-label="Oda kodu" maxlength="6" autocomplete="off" style="width:8em;font:inherit;padding:8px;border-radius:12px;border:1px solid var(--d);background:var(--card);color:var(--ink)"><button id="katil">Katıl</button></div>
+<p id="ag" aria-live="polite"></p>
+<select id="mod" aria-label="Oyun çeşidi"></select>
+<p id="kural"></p>
+<div class="saat"><span id="sb"></span><span id="sw"></span></div>
+<div id="tahta"></div>
+<div id="terfi"></div>
+<p id="durum" aria-live="polite"></p>
+<div class="sira"><button id="yeni">Yeni oyun</button><button id="geri">Geri al</button><button id="rakip"></button></div>
+<div class="sira"><button id="cevir">Tahtayı çevir</button><button id="teklif">Beraberlik</button><button id="terk">Terk et</button></div>
+<select id="sure" aria-label="Süre"><option value="0">Süresiz</option><option value="3+2">3 dk + 2 sn</option><option value="5+0">5 dk</option><option value="10+5">10 dk + 5 sn</option><option value="30+0">30 dk</option></select>
+<div id="liste"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const M={
+klasik:['Klasik satranç','Bildiğin kurallar: rakip şahı mat et.'],
+piyon:['Piyon savaşı','Yalnızca piyonlar. Son sıraya ilk ulaşan ya da rakibin tüm piyonlarını alan kazanır.'],
+at:['At arenası','Her tarafta bir şah ve yedi at. Mat eden kazanır.'],
+suru:['Piyon sürüsü','Beyazın 32 piyonu var, şahı yok. Beyaz mat ederek, siyah tüm beyaz taşları alarak kazanır.'],
+tepe:['Tepenin kralı','Şahını ortadaki dört kareden birine götüren kazanır. Mat da geçerli.'],
+uc:['Üç şah','Rakibe üçüncü kez şah çeken kazanır. Mat da geçerli.'],
+ters:['Ters satranç','Tüm taşlarını kaybeden ya da hamlesi kalmayan kazanır. Taş alabiliyorsan almak zorundasın. Şah sıradan bir taştır.'],
+atom:['Atom satrancı','Taş alınca patlama olur: iki taş ve çevredeki piyon olmayan taşlar yok olur. Rakip şahı patlatan kazanır. Şah çekmek yoktur, şah taş alamaz.'],
+c960:['Chess960','Arka sıra rastgele dizilir. Rok bu modda kapalıdır.'],
+kaos:['Kaos ordusu','Şah dışındaki arka sıra taşları rastgele seçilir, iki taraf aynıdır.']};
+const G={wK:'♚',wQ:'♛',wR:'♜',wB:'♝',wN:'♞',wP:'♟',bK:'♚',bQ:'♛',bR:'♜',bB:'♝',bN:'♞',bP:'♟'};
+const V={P:1,N:3,B:3,R:5,Q:9,K:4};
+let s,gecmis=[],sec=null,bot=false,zaman,cevrik=false,sure={w:0,b:0},ek=0,basladi=false,once=Date.now(),onay='';
+const kare=i=>'abcdefgh'[i%8]+(8-(i>>3));
+const anahtar=n=>n.b.map(p=>p||'-').join('')+n.t+n.rok+(n.ep>=0&&n.b.some((p,i)=>p==n.t+'P'&&ham(n,i).includes(n.ep))?n.ep:'')+n.say.w+n.say.b;
+/* Mat etmeye yetecek taş kalmadı mı? */
+function yetersiz(n){
+ if(!['klasik','c960','kaos','at'].includes(n.m))return false;
+ const k=n.b.map((p,i)=>p&&p[1]!='K'?[p[1],((i>>3)+i)%2]:null).filter(Boolean);
+ return !k.length||(k.length==1&&'NB'.includes(k[0][0]))||k.every(x=>x[0]=='B'&&x[1]==k[0][1])}
+function san(st,[i,h,y],n){
+ const p=st.b[i],t=p[1],H={K:'Ş',Q:'V',R:'K',B:'F',N:'A',P:''};
+ let x;
+ if(t=='K'&&Math.abs(h-i)==2&&(h>>3)==(i>>3))x=h>i?'O-O':'O-O-O';
+ else{
+  const al=st.b[h]||(t=='P'&&h==st.ep);
+  const es=t=='P'?[]:hamleler(st).filter(m=>m[1]==h&&m[0]!=i&&st.b[m[0]]==p);
+  const ay=!es.length?'':es.every(m=>m[0]%8!=i%8)?kare(i)[0]:es.every(m=>m[0]>>3!=i>>3)?kare(i)[1]:kare(i);
+  x=H[t]+(t=='P'&&al?kare(i)[0]:ay)+(al?'x':'')+kare(h)+(t=='P'&&(h<8||h>55)&&st.m!='piyon'?'='+H[y||'Q']:'')}
+ return x+(sahta(n,n.t)?(hamleler(n).length?'+':'#'):'')}
+function bitir(x){s={...s,bitti:x};sec=null;clearTimeout(zaman);$('terfi').innerHTML='';ciz();gonder()}
+function saatler(){
+ for(const c of ['w','b']){const v=Math.max(0,Math.ceil(sure[c]/1000));$('s'+c).textContent=(c=='w'?'Beyaz ':'Siyah ')+($('sure').value=='0'?'':Math.floor(v/60)+':'+String(v%60).padStart(2,'0'))}}
+setInterval(()=>{
+ const simdi=Date.now(),gecen=simdi-once;once=simdi;
+ if(!s||s.bitti||!basladi||$('sure').value=='0')return;
+ sure[s.t]-=gecen;saatler();
+ if(sure[s.t]<=0){const d=diger(s.t),tek=s.b.filter(p=>p&&p[0]==d).every(p=>p[1]=='K');
+  bitir(tek?'Süre bitti: berabere.':'Süre bitti! '+(d=='w'?'Beyaz':'Siyah')+' kazandı!')}},200);
+const diger=c=>c=='w'?'b':'w';
+let oda=null,ben='w',birak=null,yazma=Promise.resolve();
+const vt=window.claude?claude.use('db').catch(()=>null):Promise.resolve(null);
+const bilgi=x=>$('ag').textContent=x;
+function gonder(){
+ if(!oda)return;const ref=oda,veri={durum:JSON.stringify(s)};
+ yazma=yazma.then(()=>ref.set(veri)).catch(()=>bilgi('Hamle gönderilemedi. Yazma iznin olmayabilir; sayfayı yenileyip odaya tekrar katıl.'))}
+async function baglan(kur){
+ const db=await vt;
+ if(!db)return bilgi('Online oyun burada açılamıyor. Sayfayı kendi bağlantısından, Claude hesabınla giriş yaparak aç.');
+ const kod=kur?Math.random().toString(36).slice(2,7).toUpperCase():$('kod').value.trim().toUpperCase();
+ if(!/^[A-Z0-9]{4,6}$/.test(kod))return bilgi('Geçerli bir oda kodu yaz.');
+ const ref=db.doc('odalar/'+kod);
+ try{
+  let rol=kur?'w':'b';
+  if(kur){bot=false;$('sure').value='0';yeni();await ref.set({durum:JSON.stringify(s)})}
+  else{if(!(await ref.get()).exists)return bilgi('Bu kodla oda yok.');
+   try{rol=localStorage.getItem('oda'+kod)||'b'}catch(e){}}
+  try{localStorage.setItem('oda'+kod,rol)}catch(e){}
+  if(birak)birak();
+  oda=ref;ben=rol;bot=false;cevrik=rol=='b';$('sure').value='0';clearTimeout(zaman);
+  for(const k of ['mod','sure','yeni','geri','rakip'])$(k).disabled=true;
+  bilgi('Oda '+kod+', sen '+(rol=='w'?'beyazsın':'siyahsın')+'. Kodu arkadaşına gönder.');
+  birak=ref.onSnapshot(n=>{
+   if(!n.exists)return;const d=n.data().durum;if(d==JSON.stringify(s))return ciz();
+   s=JSON.parse(d);gecmis=[];sec=null;$('terfi').innerHTML='';$('mod').value=s.m;$('kural').textContent=M[s.m][1];ciz()},
+   ()=>bilgi('Bağlantı koptu. Sayfayı yenileyip aynı kodla katıl.'));
+ }catch(e){bilgi('Odaya bağlanılamadı. Bu sayfada yazma iznin olmayabilir.')}}
+const kar=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+function arka(m){
+ if(m=='at')return [...'NNNNKNNN'];
+ if(m=='kaos'){const a=[0,1,2,3,4,5,6].map(()=>'QRBN'[Math.random()*4|0]);a.splice(4,0,'K');return a}
+ let a=[...'RNBQKBNR'];
+ if(m=='c960'){do kar(a);while(!(a.indexOf('R')<a.indexOf('K')&&a.indexOf('K')<a.lastIndexOf('R')&&(a.indexOf('B')+a.lastIndexOf('B'))%2))}
+ return a}
+function yeni(){
+ clearTimeout(zaman);
+ const m=$('mod').value,b=Array(64).fill(null),a=arka(m);
+ for(let c=0;c<8;c++){
+  b[8+c]='bP';b[48+c]='wP';
+  if(m!='piyon'){b[c]='b'+a[c];b[56+c]='w'+a[c]}
+ }
+ if(m=='suru'){for(let i=32;i<64;i++)b[i]='wP';for(const i of [25,26,29,30])b[i]='wP'}
+ s={m,b,t:'w',rok:(m=='klasik'||m=='tepe'||m=='uc'||m=='atom')?'wkwqbkbq':(m=='suru'?'bkbq':''),ep:-1,say:{w:0,b:0},bitti:'',son:[]};
+ s.yari=0;s.liste=[];s.gec=[anahtar(s)];
+ const [dk,art]=$('sure').value.split('+').map(Number);
+ sure={w:dk*6e4,b:dk*6e4};ek=(art||0)*1000;basladi=false;onay='';$('terfi').innerHTML='';
+ gecmis=[];sec=null;$('kural').textContent=M[m][1];ciz()}
+/* Bir karedeki taşın kurallara bakmadan gidebileceği yerler */
+function ham(st,i){
+ const b=st.b,p=b[i],c=p[0],t=p[1],r=i>>3,f=i%8,o=[];
+ const ic=(y,x)=>y>=0&&y<8&&x>=0&&x<8;
+ if(t=='P'){
+  const d=c=='w'?-1:1,y=r+d;
+  if(!ic(y,f))return o;
+  if(!b[y*8+f]){o.push(y*8+f);
+   const bas=c=='w'?(r==6||(st.m=='suru'&&r==7)):r==1;
+   if(bas&&!b[(r+2*d)*8+f])o.push((r+2*d)*8+f)}
+  for(const x of [f-1,f+1])if(ic(y,x)){const h=y*8+x;if((b[h]&&b[h][0]!=c)||h==st.ep)o.push(h)}
+  return o}
+ const duz=[[1,0],[-1,0],[0,1],[0,-1]],cap=[[1,1],[1,-1],[-1,1],[-1,-1]];
+ const yon=t=='N'?[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]]:t=='R'?duz:t=='B'?cap:duz.concat(cap);
+ for(const[dy,dx]of yon){let y=r+dy,x=f+dx;
+  while(ic(y,x)){const h=y*8+x;if(!b[h])o.push(h);else{if(b[h][0]!=c&&!(st.m=='atom'&&t=='K'))o.push(h);break}
+   if(t=='N'||t=='K')break;y+=dy;x+=dx}}
+ return o}
+function tehdit(st,h,c){
+ return st.b.some((p,i)=>{if(!p||p[0]!=c)return false;
+  if(p[1]=='P')return (h>>3)==(i>>3)+(c=='w'?-1:1)&&Math.abs(h%8-i%8)==1;
+  return ham(st,i).includes(h)})}
+function sahta(st,c){
+ if(st.m=='ters'||st.m=='atom')return false;
+ const k=st.b.indexOf(c+'K');return k>=0&&tehdit(st,k,diger(c))}
+function uygula(st,[i,h,yeniTas]){
+ const n={...st,b:st.b.slice(),say:{...st.say},ep:-1,son:[i,h]},b=n.b,p=b[i],c=p[0];
+ let al=!!b[h];
+ if(p[1]=='P'&&h==st.ep){b[h+(c=='w'?8:-8)]=null;al=true}
+ b[h]=p;b[i]=null;
+ if(p[1]=='P'){
+  if(Math.abs(h-i)==16&&(c=='w'?i>>3==6:i>>3==1))n.ep=(i+h)/2;
+  if((h<8||h>55)&&st.m!='piyon')b[h]=c+(yeniTas||'Q')}
+ n.yari=(al||p[1]=='P')?0:st.yari+1;
+ if(p[1]=='K'&&Math.abs(h-i)==2&&(h>>3)==(i>>3)){const sag=h>i,k=sag?i+3:i-4;b[sag?i+1:i-1]=b[k];b[k]=null}
+ if(st.m=='atom'&&al){b[h]=null;
+  for(let y=-1;y<2;y++)for(let x=-1;x<2;x++){const r=(h>>3)+y,f=h%8+x,q=r*8+f;
+   if(r>=0&&r<8&&f>=0&&f<8&&b[q]&&b[q][1]!='P')b[q]=null}}
+ for(const[k,kare]of [['wk',63],['wq',56],['bk',7],['bq',0]]){
+  const sk=k[0]=='w'?60:4;
+  if([i,h].includes(kare)||[i,h].includes(sk))n.rok=n.rok.replace(k,'')}
+ n.t=diger(c);return n}
+function hamleler(st){
+ let o=[];const c=st.t;
+ st.b.forEach((p,i)=>{if(p&&p[0]==c)for(const h of ham(st,i))o.push([i,h])});
+ const k=c=='w'?60:4,d=diger(c);
+ if(st.b[k]==c+'K'&&!sahta(st,c))for(const[y,yol,bos,kale]of [['k',[k+1,k+2],[k+1,k+2],k+3],['q',[k-1,k-2],[k-1,k-2,k-3],k-4]])
+  if(st.rok.includes(c+y)&&st.b[kale]==c+'R'&&bos.every(q=>!st.b[q])&&(st.m=='atom'||!yol.some(q=>tehdit(st,q,d))))o.push([k,yol[1]]);
+ if(st.m=='ters'){const al=o.filter(([i,h])=>st.b[h]||(st.b[i][1]=='P'&&h==st.ep));return al.length?al:o}
+ if(st.m=='atom')return o.filter(m=>uygula(st,m).b.includes(c+'K'));
+ return o.filter(m=>!sahta(uygula(st,m),c))}
+function sonuc(n){
+ const c=diger(n.t),ad=c=='w'?'Beyaz':'Siyah',kazandi=ad+' kazandı!';
+ if(n.m=='atom'&&!n.b.includes(n.t+'K'))return kazandi;
+ if(n.m=='tepe'&&[27,28,35,36].some(q=>n.b[q]==c+'K'))return ad+' tepeye çıktı ve kazandı!';
+ if(n.m=='uc'&&sahta(n,n.t)&&++n.say[c]>=3)return ad+' üç kez şah çekti ve kazandı!';
+ if(n.m=='piyon'&&(n.b.some((p,i)=>p==c+'P'&&(i<8||i>55))||!n.b.includes(n.t+'P')))return kazandi;
+ if(n.m=='suru'&&!n.b.some(p=>p&&p[0]=='w'))return 'Siyah sürüyü yok etti!';
+ if(!hamleler(n).length){
+  if(n.m=='ters')return (n.t=='w'?'Beyaz':'Siyah')+' kazandı!';
+  return sahta(n,n.t)?'Mat! '+kazandi:'Pat: berabere.'}
+ if(yetersiz(n))return 'Yetersiz taş: berabere.';
+ if(n.yari>=100)return '50 hamle kuralı: berabere.';
+ const a=anahtar(n);if(n.gec.filter(x=>x==a).length>=2)return 'Üç kez tekrar: berabere.';
+ return ''}
+function oyna(m){
+ const eski=s;gecmis.push(s);s=uygula(s,m);s.bitti=sonuc(s);sec=null;
+ s.liste=[...eski.liste,san(eski,m,s)];s.gec=[...eski.gec,anahtar(s)];
+ if(basladi)sure[eski.t]+=ek;basladi=true;onay='';ciz();gonder();
+ if(bot&&s.t=='b'&&!s.bitti)zaman=setTimeout(botOyna,400)}
+/* Basit rakip: kazanan hamle, kârlı alış, tehlikeden kaçınma */
+function botOyna(){
+ let en,puan=-1e9;
+ for(const m of kar(hamleler(s))){
+  const n=uygula(s,m),sn=sonuc(n);
+  const mal=x=>x.b.reduce((t,p)=>p?t+(p[0]=='b'?1:-1)*V[p[1]]:t,0);
+  let v;
+  if(sn)v=sn.includes('berabere')?0:(sn.startsWith('Beyaz')?-999:999);
+  else{let kotu=1e9;for(const k of hamleler(n))kotu=Math.min(kotu,mal(uygula(n,k)));v=s.m=='ters'?-kotu:kotu}
+  v+=Math.random()*.4+(s.b[m[0]][1]=='P'?.15:0);
+  if(v>puan){puan=v;en=m}}
+ if(en)oyna(en)}
+function ciz(){
+ const t=$('tahta');t.innerHTML='';
+ const yollar=sec===null?[]:hamleler(s).filter(m=>m[0]==sec).map(m=>m[1]);
+ const sira=[...Array(64).keys()];if(cevrik)sira.reverse();
+ sira.forEach(i=>{const p=s.b[i];
+  const e=document.createElement('button');
+  e.className='k'+(((i>>3)+i)%2?' d':'')+(s.m=='tepe'&&[27,28,35,36].includes(i)?' tepe':'')+(s.son.includes(i)?' son':'')+(sec===i?' sec':'')+(yollar.includes(i)?' git':'');
+  e.setAttribute('aria-label','abcdefgh'[i%8]+(8-(i>>3))+(p?' '+p:''));
+  if(p){const x=document.createElement('span');x.className=p[0];x.textContent=G[p]+'\uFE0E';e.append(x)}
+  e.onclick=()=>{
+   if(s.bitti||(bot&&s.t=='b')||(oda&&s.t!=ben))return;
+   if(yollar.includes(i)){
+    const m=[sec,i];
+    if(s.b[sec][1]=='P'&&(i<8||i>55)&&s.m!='piyon'){
+     $('terfi').innerHTML='';
+     for(const y of (s.m=='ters'?'QRBNK':'QRBN')){const d=document.createElement('button');d.textContent=G[s.t+y]+'\uFE0E';d.setAttribute('aria-label',{Q:'Vezir',R:'Kale',B:'Fil',N:'At',K:'Şah'}[y]);d.onclick=()=>{$('terfi').innerHTML='';oyna([...m,y])};$('terfi').append(d)}
+     return}
+    return oyna(m)}
+   $('terfi').innerHTML='';
+   sec=p&&p[0]==s.t?i:null;ciz()};
+  t.append(e)});
+ $('durum').textContent=s.bitti||('Sıra '+(s.t=='w'?'beyazda':'siyahta')+(sahta(s,s.t)?', şah!':'')+(s.m=='uc'?` (Şah sayısı: beyaz ${s.say.w}, siyah ${s.say.b})`:''));
+ $('rakip').textContent=bot?'Rakip: bilgisayar':'Rakip: arkadaş';
+ $('teklif').textContent=onay=='teklif'?'Rakip kabul etti':'Beraberlik';$('teklif').disabled=bot||!!oda;
+ $('terk').textContent=onay=='terk'?'Emin misin?':'Terk et';
+ $('liste').textContent=s.liste.map((x,i)=>(i%2?'':(i/2+1)+'. ')+x).join(' ');saatler()}
+$('sure').onchange=()=>yeni();
+$('cevir').onclick=()=>{cevrik=!cevrik;ciz()};
+$('teklif').onclick=()=>{if(s.bitti)return;if(onay=='teklif')return bitir('Anlaşmalı beraberlik.');onay='teklif';ciz()};
+$('terk').onclick=()=>{if(s.bitti)return;if(onay=='terk')return bitir(((oda?ben=='w':bot||s.t=='w')?'Siyah':'Beyaz')+' kazandı (terk).');onay='terk';ciz()};
+for(const k in M)$('mod').add(new Option(M[k][0],k));
+$('mod').onchange=$('yeni').onclick=yeni;
+$('kur').onclick=()=>baglan(true);$('katil').onclick=()=>baglan(false);
+$('geri').onclick=()=>{clearTimeout(zaman);if(!gecmis.length)return;s=gecmis.pop();if(bot&&s.t=='b'&&gecmis.length)s=gecmis.pop();sec=null;onay='';$('terfi').innerHTML='';ciz()};
+$('rakip').onclick=()=>{bot=!bot;clearTimeout(zaman);ciz();if(bot&&s.t=='b'&&!s.bitti)botOyna()};
+yeni();
+</script>
+</body>
+</html>
