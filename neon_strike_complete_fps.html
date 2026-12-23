@@ -31,7 +31,6 @@ input{background:#071525;color:white}
 #look{display:none;position:fixed;inset:0 0 150px 32%;z-index:2;touch-action:none}
 #exit{display:none;position:fixed;right:10px;top:55px;width:auto;z-index:6;background:#7b3040}
 #end{display:none;position:fixed;inset:0;background:#06101ddd;z-index:9;place-items:center;text-align:center;padding:20px}
-@media(pointer:fine){#look{display:none}}
 </style>
 </head>
 <body>
@@ -85,21 +84,18 @@ input{background:#071525;color:white}
 <script>
 (()=>{
 'use strict';
-
 const $=id=>document.getElementById(id);
 
 if(!window.THREE){
- $('status').textContent='Three.js yüklenemedi. İnternet bağlantısını kontrol et.';
+ $('status').textContent='Three.js yüklenemedi.';
  return;
 }
 
-// THREE
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x829eae);
 scene.fog=new THREE.Fog(0x829eae,35,100);
 
 const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,150);
-
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
 renderer.setSize(innerWidth,innerHeight);
@@ -107,47 +103,33 @@ renderer.outputColorSpace=THREE.SRGBColorSpace;
 document.body.appendChild(renderer.domElement);
 
 scene.add(new THREE.HemisphereLight(0xffffff,0x53604c,2));
-
 const sun=new THREE.DirectionalLight(0xffffff,2);
 sun.position.set(-15,30,15);
 scene.add(sun);
 
-const mat=(color)=>new THREE.MeshStandardMaterial({color,roughness:.8});
+const mat=color=>new THREE.MeshStandardMaterial({color,roughness:.8});
 
-const floor=new THREE.Mesh(
- new THREE.PlaneGeometry(100,100),
- mat(0x64765c)
-);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(100,100),mat(0x64765c));
 floor.rotation.x=-Math.PI/2;
 scene.add(floor);
 
 const obstacles=[];
 const obstacleMeshes=[];
 const bots=[];
-const botMaterials=[];
 
 function box(x,z,w,h,d,color){
- const m=new THREE.Mesh(
-  new THREE.BoxGeometry(w,h,d),
-  mat(color)
- );
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));
  m.position.set(x,h/2,z);
- m.castShadow=true;
- m.receiveShadow=true;
  scene.add(m);
-
  obstacles.push({x,z,w,d});
  obstacleMeshes.push(m);
-
  return m;
 }
 
-// Harita
 box(0,-20,48,5,1,0x89979d);
 box(0,20,48,5,1,0x89979d);
 box(-24,0,1,5,40,0x89979d);
 box(24,0,1,5,40,0x89979d);
-
 box(-14,-10,8,4,8,0x526574);
 box(14,-10,8,4,8,0x526574);
 box(-14,10,8,3,7,0x354b5b);
@@ -156,7 +138,6 @@ box(0,-5,5,1.5,2,0x168ab2);
 box(-6,3,3,1.5,3,0x354b5b);
 box(7,4,3,1.5,3,0x354b5b);
 
-// Oyuncu modeli
 function character(color){
  const group=new THREE.Group();
 
@@ -164,12 +145,10 @@ function character(color){
   new THREE.CapsuleGeometry(.38,.75,5,10),
   mat(color)
  );
-
  const head=new THREE.Mesh(
   new THREE.SphereGeometry(.23,12,12),
   mat(0xd5aa8b)
  );
-
  const vest=new THREE.Mesh(
   new THREE.BoxGeometry(.68,.45,.35),
   mat(0x253442)
@@ -181,9 +160,15 @@ function character(color){
 
  group.add(body,head,vest);
  scene.add(group);
-
  return group;
 }
+
+// Oyuncu modelleri
+const playerModels=[
+ character(0x19bfff),
+ character(0xff9e45)
+];
+playerModels.forEach(m=>m.visible=false);
 
 // Silah
 const weapon=new THREE.Group();
@@ -191,19 +176,14 @@ camera.add(weapon);
 scene.add(camera);
 
 function gunPart(x,y,z,w,h,d,color){
- const m=new THREE.Mesh(
-  new THREE.BoxGeometry(w,h,d),
-  mat(color)
- );
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));
  m.position.set(x,y,z);
  weapon.add(m);
 }
-
 gunPart(.35,-.3,-.7,.18,.2,.6,0x26333e);
 gunPart(.35,-.2,-1,.09,.07,.4,0x9ba9b3);
 gunPart(.35,-.4,-.6,.13,.2,.15,0x101820);
 
-// Oyun durumu
 let mode='offline';
 let peer=null;
 let conn=null;
@@ -231,12 +211,10 @@ let inputs=[
 ];
 
 let local={x:0,y:0,fire:false,reload:false};
-
 let keys={};
 let joy={x:0,y:0};
 let firing=false;
 let botsKilled=0;
-
 let lastShot=[0,0];
 let reloadTime=[0,0];
 let lastNet=0;
@@ -255,7 +233,6 @@ function showHit(amount){
  $('hit').style.display='block';
  $('damage').textContent=amount+' HASAR';
  $('damage').style.display='block';
-
  clearTimeout(showHit.timer);
  showHit.timer=setTimeout(()=>{
   $('hit').style.display='none';
@@ -269,20 +246,15 @@ function hud(){
  $('score').textContent=scores[myIndex]+' - '+scores[1-myIndex];
 }
 
-function clamp(v,min,max){
- return Math.max(min,Math.min(max,v));
-}
+function clamp(v,min,max){return Math.max(min,Math.min(max,v));}
 
 function collides(x,z,r=.55){
  if(Math.abs(x)>22.7||Math.abs(z)>18.7)return true;
-
  for(const o of obstacles){
   const cx=clamp(x,o.x-o.w/2,o.x+o.w/2);
   const cz=clamp(z,o.z-o.d/2,o.z+o.d/2);
-
   if((x-cx)**2+(z-cz)**2<r*r)return true;
  }
-
  return false;
 }
 
@@ -294,13 +266,7 @@ function clearBots(){
 function spawnBot(x,z){
  const group=character(0xc45d43);
  group.position.set(x,0,z);
-
- bots.push({
-  group,
-  hp:100,
-  alive:true,
-  lastAttack:0
- });
+ bots.push({group,hp:100,alive:true,lastAttack:0});
 }
 
 function spawnBots(){
@@ -323,9 +289,15 @@ function resetRound(){
   {x:2,z:-13,yaw:Math.PI,pitch:0}
  ];
 
+ inputs=[
+  {x:0,y:0,fire:false,reload:false,yaw:0,pitch:0},
+  {x:0,y:0,fire:false,reload:false,yaw:Math.PI,pitch:0}
+ ];
+
  if(mode==='offline')spawnBots();
  else clearBots();
 
+ updateRemotePlayers();
  ended=false;
  $('end').style.display='none';
  hud();
@@ -335,7 +307,6 @@ function startGame(which){
  mode=which;
  myIndex=0;
  isHost=true;
-
  scores=[0,0];
 
  $('menu').style.display='none';
@@ -343,113 +314,75 @@ function startGame(which){
  $('cross').style.display='block';
  $('controls').style.display='flex';
  $('exit').style.display='block';
-
- $('look').style.display=
-  matchMedia('(pointer:coarse)').matches?'block':'none';
+ $('look').style.display=matchMedia('(pointer:coarse)').matches?'block':'none';
 
  resetRound();
  playing=true;
  lastFrame=performance.now();
 
- if(matchMedia('(pointer:fine)').matches){
+ if(matchMedia('(pointer:fine)').matches)
   renderer.domElement.requestPointerLock?.();
- }
 }
 
 $('training').onclick=()=>startGame('offline');
 
-// Kamera ve hareket
 function updateLocalInput(){
- local.x=
-  (keys.d?1:0)-(keys.a?1:0)+joy.x;
-
- local.y=
-  (keys.w?1:0)-(keys.s?1:0)+joy.y;
-
+ local.x=(keys.d?1:0)-(keys.a?1:0)+joy.x;
+ local.y=(keys.w?1:0)-(keys.s?1:0)+joy.y;
  const l=Math.hypot(local.x,local.y);
- if(l>1){
-  local.x/=l;
-  local.y/=l;
- }
+ if(l>1){local.x/=l;local.y/=l;}
 }
 
 function movePlayer(i,dt){
  const p=players[i];
  const inp=inputs[i];
-
  const forward=inp.y;
  const right=inp.x;
 
- // Three.js kamera yönüyle aynı koordinat sistemi
- const dx=(
-  -Math.sin(p.yaw)*forward+
-  Math.cos(p.yaw)*right
- )*6*dt;
-
- const dz=(
-  -Math.cos(p.yaw)*forward-
-  Math.sin(p.yaw)*right
- )*6*dt;
+ const dx=(-Math.sin(p.yaw)*forward+Math.cos(p.yaw)*right)*6*dt;
+ const dz=(-Math.cos(p.yaw)*forward-Math.sin(p.yaw)*right)*6*dt;
 
  if(!collides(p.x+dx,p.z))p.x+=dx;
  if(!collides(p.x,p.z+dz))p.z+=dz;
 }
 
-// Gerçek kamera yönü
 function getAimDirection(player){
- const dir=new THREE.Vector3(
+ return new THREE.Vector3(
   -Math.sin(player.yaw)*Math.cos(player.pitch),
   Math.sin(player.pitch),
   -Math.cos(player.yaw)*Math.cos(player.pitch)
- );
-
- return dir.normalize();
+ ).normalize();
 }
 
-// Mermi duvar kontrolü
 function wallDistance(origin,dir){
  const ray=new THREE.Raycaster(origin,dir,0,45);
  const hits=ray.intersectObjects(obstacleMeshes,false);
-
  return hits.length?hits[0].distance:45;
 }
 
-// Botlara gerçek 3D isabet kontrolü
 function shootBot(origin,dir,maxDistance){
  const ray=new THREE.Raycaster(origin,dir,0,maxDistance);
-
  let nearest=null;
  let nearestDistance=maxDistance;
 
  for(const b of bots){
   if(!b.alive)continue;
-
   scene.updateMatrixWorld(true);
-
   const hits=ray.intersectObjects(b.group.children,true);
-
   if(hits.length&&hits[0].distance<nearestDistance){
    nearest=b;
    nearestDistance=hits[0].distance;
   }
  }
-
  return nearest;
 }
 
-// Online rakibe isabet kontrolü
 function shootPlayer(origin,dir,target,maxDistance){
  const center=new THREE.Vector3(target.x,1,target.z);
-
  const to=center.clone().sub(origin);
  const distance=to.dot(dir);
-
  if(distance<0||distance>maxDistance)return false;
-
- const closest=origin.clone().add(
-  dir.clone().multiplyScalar(distance)
- );
-
+ const closest=origin.clone().add(dir.clone().multiplyScalar(distance));
  return closest.distanceTo(center)<.72;
 }
 
@@ -460,33 +393,22 @@ function reload(i){
 
 function shoot(i,now){
  const inp=inputs[i];
-
- if(!inp.fire)return;
- if(now-lastShot[i]<210)return;
- if(reloadTime[i]>0||ammo[i]<=0)return;
+ if(!inp.fire||now-lastShot[i]<210||reloadTime[i]>0||ammo[i]<=0)return;
 
  lastShot[i]=now;
  ammo[i]--;
 
  const p=players[i];
  const dir=getAimDirection(p);
-
- const origin=new THREE.Vector3(
-  p.x,
-  1.62,
-  p.z
- );
-
+ const origin=new THREE.Vector3(p.x,1.62,p.z);
  const wall=wallDistance(origin,dir);
  let hit=false;
 
  if(mode==='offline'&&i===0){
   const bot=shootBot(origin,dir,wall);
-
   if(bot){
    bot.hp-=34;
    hit=true;
-
    if(bot.hp<=0){
     bot.alive=false;
     scene.remove(bot.group);
@@ -498,66 +420,43 @@ function shoot(i,now){
 
  if(mode==='online'){
   const target=players[1-i];
-
   if(shootPlayer(origin,dir,target,wall)){
    health[1-i]=Math.max(0,health[1-i]-34);
    hit=true;
-
-   if(health[1-i]<=0){
-    finishRound(i);
-   }
+   if(health[1-i]<=0)finishRound(i);
   }
  }
 
  if(hit){
   if(i===myIndex)showHit(34);
-  else if(isHost&&conn&&conn.open){
+  else if(isHost&&conn&&conn.open)
    conn.send({type:'hit',damage:34});
-  }
  }
 
- // Görsel mermi izi
  const length=Math.min(wall,12);
-
  const line=new THREE.Mesh(
   new THREE.BoxGeometry(.025,.025,length),
-  new THREE.MeshBasicMaterial({
-   color:i===0?0x66eaff:0xffb26e
-  })
+  new THREE.MeshBasicMaterial({color:i===0?0x66eaff:0xffb26e})
  );
-
- line.position.copy(origin).add(
-  dir.clone().multiplyScalar(length/2)
- );
-
- line.quaternion.setFromUnitVectors(
-  new THREE.Vector3(0,0,1),
-  dir.clone()
- );
-
+ line.position.copy(origin).add(dir.clone().multiplyScalar(length/2));
+ line.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),dir.clone());
  scene.add(line);
-
  setTimeout(()=>scene.remove(line),90);
-
  hud();
 }
 
 function updateBots(dt,now){
  if(mode!=='offline')return;
-
  for(const b of bots){
   if(!b.alive)continue;
-
   const dx=players[0].x-b.group.position.x;
   const dz=players[0].z-b.group.position.z;
   const dist=Math.hypot(dx,dz);
-
   b.group.rotation.y=Math.atan2(dx,dz);
 
   if(dist>5){
    const nx=b.group.position.x+dx/dist*.8*dt;
    const nz=b.group.position.z+dz/dist*.8*dt;
-
    if(!collides(nx,nz,.5)){
     b.group.position.x=nx;
     b.group.position.z=nz;
@@ -566,13 +465,9 @@ function updateBots(dt,now){
 
   if(dist<16&&now-b.lastAttack>1100){
    b.lastAttack=now;
-
    if(Math.random()<.25){
     health[0]=Math.max(0,health[0]-7);
-
-    if(health[0]<=0){
-     endGame('EĞİTİM BİTTİ','Botlar seni yendi.');
-    }
+    if(health[0]<=0)endGame('EĞİTİM BİTTİ','Botlar seni yendi.');
    }
   }
  }
@@ -580,32 +475,48 @@ function updateBots(dt,now){
 
 function finishRound(winner){
  if(ended)return;
-
  scores[winner]++;
-
  if(scores[winner]>=5){
-  endGame(
-   winner===myIndex?'KAZANDIN':'KAYBETTİN',
-   'Skor '+scores[0]+' - '+scores[1]
-  );
+  endGame(winner===myIndex?'KAZANDIN':'KAYBETTİN','Skor '+scores[0]+' - '+scores[1]);
   return;
  }
-
  toast('RAUND BİTTİ');
-
+ if(isHost&&conn&&conn.open)
+  conn.send({type:'round',scores});
  setTimeout(()=>{
   if(!playing)return;
-  resetRound();
+  if(isHost)resetRound();
  },1300);
 }
 
 function endGame(title,text){
  ended=true;
  playing=false;
-
  $('endTitle').textContent=title;
  $('endText').textContent=text;
  $('end').style.display='grid';
+}
+
+function updateRemotePlayers(){
+ if(mode!=='online'||!playing){
+  playerModels.forEach(m=>m.visible=false);
+  return;
+ }
+
+ const opponentIndex=1-myIndex;
+ const opponent=players[opponentIndex];
+ const model=playerModels[opponentIndex];
+
+ if(!opponent||!model)return;
+
+ playerModels[myIndex].visible=false;
+ model.visible=true;
+
+ model.position.lerp(
+  new THREE.Vector3(opponent.x,0,opponent.z),
+  .45
+ );
+ model.rotation.y=opponent.yaw;
 }
 
 function sendSnapshot(){
@@ -632,15 +543,12 @@ function receiveSnapshot(m){
  reserve=m.reserve;
  scores=m.scores;
 
- if(health[myIndex]<old){
-  toast('HASAR ALDIN');
- }
-
+ if(health[myIndex]<old)toast('HASAR ALDIN');
+ updateRemotePlayers();
  hud();
 
- if(health[myIndex]<=0&&!ended){
+ if(health[myIndex]<=0&&!ended)
   endGame('RAKİP KAZANDI','Maç sona erdi.');
- }
 }
 
 function gameStep(dt,now){
@@ -651,20 +559,9 @@ function gameStep(dt,now){
  if(mode==='offline'){
   players[0].yaw=yaw;
   players[0].pitch=pitch;
-
-  inputs[0]={
-   x:local.x,
-   y:local.y,
-   fire:local.fire||firing
-  };
-
+  inputs[0]={x:local.x,y:local.y,fire:local.fire||firing};
   movePlayer(0,dt);
-
-  if(local.reload){
-   reload(0);
-   local.reload=false;
-  }
-
+  if(local.reload){reload(0);local.reload=false;}
   shoot(0,now);
   updateBots(dt,now);
  }
@@ -672,25 +569,13 @@ function gameStep(dt,now){
  if(mode==='online'&&isHost){
   players[0].yaw=yaw;
   players[0].pitch=pitch;
-
-  inputs[0]={
-   x:local.x,
-   y:local.y,
-   fire:local.fire||firing
-  };
+  inputs[0]={x:local.x,y:local.y,fire:local.fire||firing};
 
   movePlayer(0,dt);
   movePlayer(1,dt);
 
-  if(local.reload){
-   reload(0);
-   local.reload=false;
-  }
-
-  if(inputs[1].reload){
-   reload(1);
-   inputs[1].reload=false;
-  }
+  if(local.reload){reload(0);local.reload=false;}
+  if(inputs[1].reload){reload(1);inputs[1].reload=false;}
 
   shoot(0,now);
   shoot(1,now);
@@ -712,7 +597,6 @@ function gameStep(dt,now){
     yaw,
     pitch
    });
-
    local.reload=false;
    lastNet=now;
   }
@@ -721,7 +605,6 @@ function gameStep(dt,now){
  for(let i=0;i<2;i++){
   if(reloadTime[i]>0){
    reloadTime[i]-=dt;
-
    if(reloadTime[i]<=0){
     const amount=Math.min(30-ammo[i],reserve[i]);
     ammo[i]+=amount;
@@ -732,65 +615,50 @@ function gameStep(dt,now){
  }
 
  const p=players[myIndex];
-
  camera.position.set(p.x,1.62,p.z);
  camera.rotation.order='YXZ';
  camera.rotation.y=yaw;
  camera.rotation.x=pitch;
 
+ updateRemotePlayers();
  hud();
 }
 
 function animate(now){
  requestAnimationFrame(animate);
-
  const dt=Math.min((now-lastFrame)/1000,.04);
  lastFrame=now;
-
  gameStep(dt,now);
  renderer.render(scene,camera);
 }
-
 lastFrame=performance.now();
 requestAnimationFrame(animate);
 
-// Kamera kontrolü
 function look(dx,dy,speed){
  yaw-=dx*speed;
  pitch=clamp(pitch-dy*speed,-1.35,1.35);
 }
 
-// Klavye
 addEventListener('keydown',e=>{
  keys[e.key.toLowerCase()]=true;
-
  if(e.key.toLowerCase()==='r')local.reload=true;
 });
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 
-addEventListener('keyup',e=>{
- keys[e.key.toLowerCase()]=false;
-});
-
-// PC fare
 renderer.domElement.addEventListener('click',()=>{
- if(playing&&matchMedia('(pointer:fine)').matches){
+ if(playing&&matchMedia('(pointer:fine)').matches)
   renderer.domElement.requestPointerLock?.();
- }
 });
 
 document.addEventListener('mousemove',e=>{
- if(document.pointerLockElement){
-  look(e.movementX,e.movementY,.002);
- }
+ if(document.pointerLockElement)look(e.movementX,e.movementY,.002);
 });
 
 renderer.domElement.addEventListener('mousedown',e=>{
  if(e.button===0&&playing)firing=true;
 });
-
 addEventListener('mouseup',()=>firing=false);
 
-// Mobil joystick
 const stick=$('stick');
 const knob=$('knob');
 let stickPointer=null;
@@ -801,26 +669,17 @@ stick.addEventListener('pointerdown',e=>{
  stick.setPointerCapture(e.pointerId);
  moveStick(e);
 });
-
 stick.addEventListener('pointermove',e=>{
  if(e.pointerId===stickPointer)moveStick(e);
 });
 
 function moveStick(e){
  const r=stick.getBoundingClientRect();
-
  let x=(e.clientX-r.left-r.width/2)/40;
  let y=-(e.clientY-r.top-r.height/2)/40;
-
  const length=Math.hypot(x,y);
-
- if(length>1){
-  x/=length;
-  y/=length;
- }
-
+ if(length>1){x/=length;y/=length;}
  joy={x,y};
-
  knob.style.transform=`translate(${x*34}px,${-y*34}px)`;
 }
 
@@ -829,11 +688,9 @@ function stopStick(){
  joy={x:0,y:0};
  knob.style.transform='translate(0,0)';
 }
-
 stick.addEventListener('pointerup',stopStick);
 stick.addEventListener('pointercancel',stopStick);
 
-// Mobil kamera
 let lookPointer=null;
 let lastLook={x:0,y:0};
 
@@ -842,34 +699,25 @@ $('look').addEventListener('pointerdown',e=>{
  lastLook={x:e.clientX,y:e.clientY};
  $('look').setPointerCapture(e.pointerId);
 });
-
 $('look').addEventListener('pointermove',e=>{
  if(e.pointerId!==lookPointer)return;
-
  const dx=e.clientX-lastLook.x;
  const dy=e.clientY-lastLook.y;
-
  look(dx,dy,.006);
-
  lastLook={x:e.clientX,y:e.clientY};
 });
-
 $('look').addEventListener('pointerup',()=>lookPointer=null);
 $('look').addEventListener('pointercancel',()=>lookPointer=null);
 
-// Ateş
 $('fire').addEventListener('pointerdown',e=>{
  e.preventDefault();
  firing=true;
 });
-
 ['pointerup','pointercancel','pointerleave'].forEach(ev=>{
  $('fire').addEventListener(ev,()=>firing=false);
 });
-
 $('reload').onclick=()=>local.reload=true;
 
-// Online bağlantı
 function roomCode(){
  return $('room').value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g,'');
 }
@@ -879,9 +727,12 @@ function setupConnection(){
   if(isHost){
    startGame('online');
    toast('RAKİP BAĞLANDI');
+   sendSnapshot();
   }else{
    myIndex=1;
    mode='online';
+   yaw=Math.PI;
+   pitch=0;
    $('menu').style.display='none';
    $('hud').style.display='flex';
    $('cross').style.display='block';
@@ -889,6 +740,8 @@ function setupConnection(){
    $('look').style.display=matchMedia('(pointer:coarse)').matches?'block':'none';
    $('exit').style.display='block';
    playing=true;
+   lastFrame=performance.now();
+   toast('BAĞLANDIN');
   }
  });
 
@@ -904,7 +757,6 @@ function setupConnection(){
     yaw:m.yaw,
     pitch:m.pitch
    };
-
    players[1].yaw=m.yaw;
    players[1].pitch=m.pitch;
   }
@@ -912,6 +764,11 @@ function setupConnection(){
   if(!isHost&&m.type==='snapshot')receiveSnapshot(m);
 
   if(!isHost&&m.type==='hit')showHit(m.damage);
+
+  if(!isHost&&m.type==='round'){
+   scores=m.scores;
+   hud();
+  }
  });
 
  conn.on('close',()=>{
@@ -922,18 +779,15 @@ function setupConnection(){
 
 $('create').onclick=()=>{
  const code=roomCode();
-
  if(code.length<3){
   $('status').textContent='En az 3 karakterli oda kodu gir.';
   return;
  }
-
  isHost=true;
-
  peer=new Peer('neonstrike-'+code);
 
  peer.on('open',()=>{
-  $('status').textContent='Oda hazır: '+code;
+  $('status').textContent='Oda hazır: '+code+' — arkadaşını bekliyor.';
  });
 
  peer.on('connection',c=>{
@@ -948,14 +802,11 @@ $('create').onclick=()=>{
 
 $('join').onclick=()=>{
  const code=roomCode();
-
  if(code.length<3){
   $('status').textContent='Oda kodu gir.';
   return;
  }
-
  isHost=false;
-
  peer=new Peer();
 
  peer.on('open',()=>{
@@ -968,16 +819,16 @@ $('join').onclick=()=>{
  });
 };
 
-// Yeniden başlatma
 $('again').onclick=()=>{
  if(mode==='online'&&!isHost){
   toast('Oda sahibinin yeniden başlatması gerekiyor.');
   return;
  }
-
  scores=[0,0];
  resetRound();
  playing=true;
+ if(isHost&&conn&&conn.open)
+  sendSnapshot();
 };
 
 $('back').onclick=()=>location.reload();
