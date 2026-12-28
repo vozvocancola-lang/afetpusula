@@ -22,6 +22,7 @@ h1{font-size:clamp(44px,11vw,96px);margin:0;line-height:.95}
 p{max-width:34em;font-size:18px}
 button{font:700 22px "Saira Condensed",system-ui,sans-serif;border:0;background:var(--amber);color:var(--deep);padding:14px 30px;align-self:flex-start;cursor:pointer}
 button:disabled{opacity:.45;cursor:default}
+#inv{background:var(--cyan);margin-bottom:12px;font-size:18px;padding:10px 20px}#inv[hidden]{display:none}
 #net{color:var(--cyan);min-height:1.3em;margin:0 0 14px}
 button:focus-visible{outline:3px solid var(--cyan)}
 .t{position:fixed;bottom:calc(18px + env(safe-area-inset-bottom,0px));width:66px;height:66px;padding:0;background:#07121999;color:var(--ink);border:1px solid #ffffff55;border-radius:50%;touch-action:none}
@@ -38,7 +39,8 @@ button:focus-visible{outline:3px solid var(--cyan)}
 <button class="t" data-k="r" style="left:88px" aria-label="Sağa">▶</button>
 <button class="t" data-k="b" style="right:88px" aria-label="Turbo">⚡</button>
 <button class="t" data-k="u" style="right:12px" aria-label="Gaz">▲</button>
-<div id="start"><h1>Fırtına Regatta</h1><p>5 kilometrelik ejderha boğazında üç rakibi geç. Klavyede WASD veya ok tuşları, turbo için Boşluk. Dokunmatikte alttaki tuşlar.</p><p id="net" aria-live="polite">Çevrimiçi bağlantı aranıyor…</p><button id="go">Yarışı başlat</button></div>
+<div id="start"><h1>Fırtına Regatta</h1><p>5 kilometrelik ejderha boğazında üç rakibi geç. Klavyede WASD veya ok tuşları, turbo için Boşluk. Dokunmatikte alttaki tuşlar.</p><p id="net" aria-live="polite">Çevrimiçi bağlantı aranıyor…</p><button id="inv" hidden>Davet linkini gönder</button><button id="go">Yarışı başlat</button></div>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/objects/Reflector.js"></script>
 <script>
@@ -212,6 +214,30 @@ addEventListener('keydown',e=>{if(KM[e.code]){keys[KM[e.code]]=1;if(state)e.prev
 addEventListener('keyup',e=>{keys[KM[e.code]]=0});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
 document.querySelectorAll('.t').forEach(b=>{const s=v=>e=>{e.preventDefault();keys[b.dataset.k]=v};b.onpointerdown=s(1);b.onpointerup=b.onpointercancel=b.onpointerleave=s(0)});
+/* Kendi sitende çevrimiçi bağlantı (PeerJS). Odayı kuran oyuncu mesajları diğerlerine aktarır. */
+function webRoom(say){const PRE='firtina-regatta-',q=new URLSearchParams(location.search);let code=q.get('oda');const host=!code;
+if(host){code=Math.random().toString(36).slice(2,8);history.replaceState(null,'','?oda='+code+'&kur=1')}
+const owner=host||q.get('kur')==='1';
+return new Promise(resolve=>{const peer=owner?new Peer(PRE+code):new Peer(),all=new Map(),conns=new Map();let me=null,fn=()=>{},up=null,ready=false;
+const list=()=>[...all].map(([id,presence])=>({peer:id,presence,isMe:id===me,sameTab:id===me,kind:'viewer'}));
+const send=(c,m)=>{if(c&&c.open)c.send(m)},cast=(m,not)=>conns.forEach((c,id)=>{if(id!==not)send(c,m)});
+const fail=t=>{clearTimeout(timer);say(t);if(ready)fn(null);else resolve(null)};
+const timer=setTimeout(()=>{if(!ready)fail('Odaya bağlanılamadı. Sayfayı yenile ya da başka bir ağ dene.')},15000);
+const api={link:location.origin+location.pathname+'?oda='+code,peers:list,onPeers(f){fn=f;f()},
+presence(patch){const p=Object.assign({},all.get(me),patch);for(const k in p)if(p[k]===null)delete p[k];all.set(me,p);if(owner)cast({id:me,p});else send(up,{p});if(!('s' in patch))fn()}};
+const done=()=>{ready=true;clearTimeout(timer);resolve(api)};
+peer.on('open',id=>{if(me)return;me=id;all.set(me,{});
+if(owner){done();return}
+up=peer.connect(PRE+code,{reliable:true});
+up.on('data',m=>{if(m.left)all.delete(m.left);else all.set(m.id,m.p);if(!ready){if(m.id===PRE+code)done()}else fn()});
+up.on('close',()=>fail('Oda sahibi ayrıldı.'))});
+if(owner)peer.on('connection',c=>{c.on('open',()=>{conns.set(c.peer,c);all.forEach((p,id)=>send(c,{id,p}))});
+c.on('data',m=>{if(!m||typeof m.p!=='object'||!m.p)return;all.set(c.peer,m.p);cast({id:c.peer,p:m.p},c.peer);fn()});
+const gone=()=>{if(!conns.delete(c.peer))return;all.delete(c.peer);cast({left:c.peer});fn()};c.on('close',gone);c.on('error',gone)});
+/* Telefonda başka uygulamaya geçince sunucu bağlantısı kopabilir */
+const again=()=>{if(peer.disconnected&&!peer.destroyed)peer.reconnect()};
+peer.on('disconnected',()=>setTimeout(again,1000));document.addEventListener('visibilitychange',()=>{if(!document.hidden)again()});
+peer.on('error',e=>{if(e.type==='network'||e.type==='disconnected')return;if(e.type==='peer-unavailable')fail('Bu oda kapalı. Arkadaşından yeni link iste.');else if(!ready)fail('Bağlantı kurulamadı. Sayfayı yenile.')})})}
 const num=v=>Number.isFinite(v);
 const players=()=>others.filter(p=>p.kind==='viewer').sort((a,b)=>(num(a.presence.j)?a.presence.j:0)-(num(b.presence.j)?b.presence.j:0)||(a.peer<b.peer?-1:1));
 const peerOf=id=>others.find(p=>p.peer===id);
@@ -252,9 +278,12 @@ if(isHost()){const bots={};boats.forEach((b,i)=>{if(b!==me&&!human(i))bots[i]=[.
 room.presence(patch)}
 function result(){const rank=1+boats.filter(o=>o!==me&&o.done&&o.done<me.done).length;
 $('start').querySelector('p').textContent=`Yarışı ${rank}. sırada, ${me.done.toFixed(1)} saniyede bitirdin.`}
-(async()=>{const r=window.claude&&claude.use?await claude.use('room'):null;
-if(!r){$('net').textContent='Çevrimiçi mod bu görünümde kullanılamıyor. Bilgisayara karşı oynayabilirsin.';return}
-room=r;room.presence({j:Date.now()});room.onPeers(onRoom,()=>{room=null;race=null;$('go').disabled=false;$('go').textContent='Yarışı başlat';$('net').textContent='Bağlantı yok. Bilgisayara karşı oynayabilirsin.'})})();
+const lost=()=>{room=null;race=null;others=[];$('inv').hidden=true;$('go').disabled=false;$('go').textContent='Yarışı başlat'};
+(async()=>{let r=null,why='Çevrimiçi mod açılamadı. Bilgisayara karşı oynayabilirsin.';const say=t=>{why=t;$('net').textContent=t};
+if(window.claude&&claude.use)r=await claude.use('room');else if(window.Peer)r=await webRoom(say);
+if(!r){$('net').textContent=why;return}
+room=r;if(r.link){$('inv').hidden=false;$('inv').onclick=async()=>{try{if(navigator.share)await navigator.share({title:'Fırtına Regatta',url:r.link});else{await navigator.clipboard.writeText(r.link);$('inv').textContent='Link kopyalandı'}}catch(e){if(e.name!=='AbortError')prompt('Bu linki arkadaşına gönder:',r.link)}}}
+room.presence({j:Date.now()});room.onPeers(x=>{if(x===null)lost();else if(room)onRoom()},lost)})();
 function step(b,i,dt){let gas=0,turn=0,boost=0;
 if(b!==me||b.done){const a=Math.atan2(cx(b.pos.z+30)+b.off-b.pos.x,30)-b.h;turn=Math.max(-1,Math.min(1,a*3));gas=1}
 else{gas=keys.u?1:keys.d?-.3:0;turn=(keys.l?1:0)-(keys.r?1:0);boost=keys.b&&b.nit>0}
