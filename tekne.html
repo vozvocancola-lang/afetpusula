@@ -27,7 +27,6 @@ button:disabled{opacity:.45;cursor:default}
 button:focus-visible{outline:3px solid var(--cyan)}
 .t{position:fixed;bottom:calc(18px + env(safe-area-inset-bottom,0px));width:66px;height:66px;padding:0;background:#07121999;color:var(--ink);border:1px solid #ffffff55;border-radius:50%;touch-action:none}
 @media(pointer:fine){.t{display:none}}
-#fire{right:112px;bottom:calc(96px + env(safe-area-inset-bottom,0px));background:#b8142edd;font-size:28px}
 #lever{position:fixed;right:12px;bottom:calc(18px + env(safe-area-inset-bottom,0px));width:88px;height:clamp(160px,36vh,240px);background:#071219b0;border:1px solid #ffffff55;border-radius:16px;touch-action:none;cursor:grab}
 #track{position:absolute;left:0;right:0;top:24px;bottom:24px}
 #track::before{content:"";position:absolute;left:62px;top:0;bottom:0;width:8px;margin-left:-4px;background:#000;border-radius:4px;box-shadow:inset 0 0 0 1px #ffffff40}
@@ -50,9 +49,8 @@ button:focus-visible{outline:3px solid var(--cyan)}
 <button class="t" data-k="l" style="left:12px" aria-label="Sola">◀</button>
 <button class="t" data-k="r" style="left:88px" aria-label="Sağa">▶</button>
 <button class="t" data-k="b" style="right:112px" aria-label="Turbo">⚡</button>
-<button class="t" id="fire" data-k="f" aria-label="Roket at">🚀</button>
 <div id="lever" role="slider" aria-label="Gaz kolu" aria-orientation="vertical" aria-valuemin="-30" aria-valuemax="100" aria-valuenow="0"><div id="track"><span style="bottom:100%">TAM</span><em></em><span style="bottom:23.08%">BOŞ</span><span style="bottom:0">GERİ</span><i id="knob"></i></div></div>
-<div id="start"><h1>Fırtına Regatta</h1><p>5 kilometrelik ejderha boğazında üç rakibi geç. Gaz kolunu ileri it; bıraktığın yerde kalır. Klavyede W/S gaz kolu, A/D dümen, turbo için Boşluk, roket için E. Dokunmatikte kolu parmağınla sürükle. Sürpriz kutulardan roket, turbo veya kalkan çıkar.</p><p id="net" aria-live="polite">Çevrimiçi bağlantı aranıyor…</p><button id="inv" hidden>Davet linkini gönder</button><button id="go">Yarışı başlat</button></div>
+<div id="start"><h1>Fırtına Regatta</h1><p>5 kilometrelik ejderha boğazında üç rakibi geç. Gaz kolunu ileri it; bıraktığın yerde kalır. Klavyede W/S gaz kolu, A/D dümen, turbo için Boşluk. Dokunmatikte kolu parmağınla sürükle. Sürpriz kutulardan roket, turbo veya kalkan çıkar.</p><p id="net" aria-live="polite">Çevrimiçi bağlantı aranıyor…</p><button id="inv" hidden>Davet linkini gönder</button><button id="go">Yarışı başlat</button></div>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/objects/Reflector.js"></script>
@@ -155,7 +153,7 @@ const rocks=[0,1,2,3].map(n=>{const s=new T.Group();add(s,box(38,5,40),stone,11,
 for(let i=0;i<4;i++)house(s,-2,-15+i*10,8,8.6,1+(R()*2|0),R()<.7?plaster:timber);
 for(let i=0;i<3;i++){const z=-13+i*13;if(i==1&&n%2)pagoda(s,12,z);else house(s,11+R()*3,z,9,11,3+(R()*2|0),R()<.35?red:plaster);house(s,25,z+R()*4,10,11,3+(R()*3|0),timber)}
 for(let z=-16;z<=16;z+=8){add(s,cyl(.12,.12,3,6),timber,-7.4,3.5,z);add(s,ball,chochin,-7.4,5.3,z).scale.set(.55,.75,.55)}
-if(n==0){for(const z of[-3,3])add(s,cyl(.4,.5,8,8),red,-10,3,z);add(s,box(1,.7,9),red,-10,7.4,0);add(s,box(.6,.5,7),red,-10,5.8,0)}
+if(n==0){for(const z of[-3,3])add(s,cyl(.4,.5,8,8),red,-7.4,3,z);add(s,box(1,.7,9),red,-7.4,7.4,0);add(s,box(.6,.5,7),red,-7.4,5.8,0)}
 return baked(s)});
 const walls=[...Array(36)].map((_,i)=>{const g=new T.Group(),r=rocks[(i>>1)%4].clone(),s=i%2?1:-1;r.scale.x=s;g.add(r);scene.add(g);return{g,s}});
 const proto=(()=>{const d=new T.Group(),n=new T.Group(),h=new T.Group(),j=new T.Group();
@@ -238,7 +236,7 @@ function pass(m,u,rt){for(const k in u)m.uniforms[k].value=u[k];quad.material=m;
 const spawn=i=>V(cx(-12)+(i-1.5)*7,0,-12);
 const boats=[0xd9820a,0x0a7fa8,0xb81446,0x3d8f1c].map((c,i)=>({m:ship(c,['FIRTINA','POYRAZ','LODOS','MELTEM'][i]),pos:spawn(i),h:0,v:0,nit:1,turn:0,off:(i-2)*8,max:i?38+i*1.7:45,done:0}));
 let me=boats[0],room=null,myPeer=null,race=null,others=[],seen=new Set();const NAMES=['FIRTINA','POYRAZ','LODOS','MELTEM'],keys={};let state=0,clock=0,time=0,finish=0;
-const KM={ArrowUp:'u',KeyW:'u',ArrowDown:'d',KeyS:'d',ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r',Space:'b',ShiftLeft:'b',KeyE:'f',Enter:'f'};
+const KM={ArrowUp:'u',KeyW:'u',ArrowDown:'d',KeyS:'d',ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r',Space:'b',ShiftLeft:'b'};
 addEventListener('keydown',e=>{if(KM[e.code]){keys[KM[e.code]]=1;if(state)e.preventDefault()}});
 addEventListener('keyup',e=>{keys[KM[e.code]]=0});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
@@ -333,7 +331,7 @@ if(b.turbo>0)b.v+=(b.max*1.6-b.v)*dt*2.5;
 else b.v+=(gas*b.max*(boost?1.4:1)-b.v)*dt*(boost?1.4:.7);
 b.turn+=(turn-b.turn)*Math.min(1,dt*6);b.h=Math.max(-1.3,Math.min(1.3,b.h+b.turn*dt*1.3*Math.min(1,Math.abs(b.v)/12)));
 const z0=b.pos.z;b.pos.x+=Math.sin(b.h)*b.v*dt;b.pos.z=Math.max(-20,b.pos.z+Math.cos(b.h)*b.v*dt);
-const off=b.pos.x-cx(b.pos.z);if(Math.abs(off)>27){b.pos.x=cx(b.pos.z)+Math.sign(off)*27;b.v*=1-dt*.8}
+const off=b.pos.x-cx(b.pos.z),sl=(cx(b.pos.z+2)-cx(b.pos.z-2))/4,rel=b.h-Math.atan(sl),lim=(36-2.2*Math.abs(Math.cos(rel))-6.5*Math.abs(Math.sin(rel)))*Math.hypot(1,sl);if(Math.abs(off)>lim){b.pos.x=cx(b.pos.z)+Math.sign(off)*lim;b.v*=1-dt*.8}
 pickup(b,i,z0);usePower(b,i,dt);
 if(b.pos.z>=LEN&&!b.done){b.done=clock;if(b===me){finish=1;setThr(0);$('start').style.display='flex';$('go').textContent='Tekrar yarış';result();lobby()}}}
 const map=$('map').getContext('2d'),mp=(x,z)=>[120-(x-cx(me.pos.z))*.8,200-(z-me.pos.z)*.45];
@@ -350,24 +348,26 @@ const rockets=[...Array(8)].map(()=>{const g=new T.Group();add(g,cyl(.35,.35,2.6
 let shots=[],seenShots=new Set(),noteT=0;
 const note=t=>{$('note').textContent=t;noteT=2.2};
 const owns=i=>boats[i]===me||(isHost()&&!human(i));
-function resetPowers(){shots=[];seenShots.clear();rockets.forEach(r=>r.visible=false);$('note').textContent='';noteT=0;boats.forEach(b=>Object.assign(b,{dead:0,shield:0,turbo:0,rocket:0,wait:0,wasDead:0}));keys.f=0}
+function resetPowers(){taken.clear();boats.forEach(b=>b.pz=b.pos.z);shots=[];seenShots.clear();rockets.forEach(r=>r.visible=false);$('note').textContent='';noteT=0;boats.forEach(b=>Object.assign(b,{dead:0,shield:0,turbo:0,rocket:0,wait:0,wasDead:0}));keys.f=0}
 /* Önündeki en yakın tekne */
 const ahead=b=>boats.filter(o=>o!==b&&!o.done&&!(o.dead>0)&&o.pos.z>b.pos.z).sort((p,q)=>p.pos.z-q.pos.z)[0];
-function pickup(b,i,z0){if(b.done)return;const r=Math.ceil((z0-ROW0)/GAP);if(r<0||r>=ROWS)return;const z=ROW0+r*GAP;if(b.pos.z<z)return;
-const off=b.pos.x-cx(z);if(!LANES.some(l=>Math.abs(off-l)<4.2))return;
+/* Alınan kutu 5 saniye kaybolur */
+const taken=new Map();
+function claim(b,z0){if(b.done||b.dead>0)return false;const r=Math.ceil((z0-ROW0)/GAP),z=ROW0+r*GAP;if(r<0||r>=ROWS||b.pos.z<z)return false;
+const off=b.pos.x-cx(z),l=LANES.findIndex(l=>Math.abs(off-l)<4.2);if(l<0||taken.get(r*4+l)>clock)return false;taken.set(r*4+l,clock+5);return true}
+function pickup(b,i,z0){if(!claim(b,z0))return;
 /* Lider roket alamaz; elinde roket olan yenisini biriktirmez */
 const pool=!b.rocket&&ahead(b)?['rocket','rocket','turbo','shield']:['turbo','shield'];const got=pool[R()*pool.length|0];
-if(got==='rocket'){b.rocket=1;b.wait=.8+R()*1.6}else if(got==='turbo'){b.turbo=2.5;b.nit=1}else b.shield=7;
-if(b===me)note({rocket:'🚀 Roket kaptın!',turbo:'⚡ Turbo!',shield:'🛡 Kalkan açıldı!'}[got])}
+if(got==='rocket')b.rocket=1;else if(got==='turbo'){b.turbo=2.5;b.nit=1}else b.shield=7;
+if(b===me)note({rocket:'🚀 Roket ateşlendi!',turbo:'⚡ Turbo!',shield:'🛡 Kalkan açıldı!'}[got])}
 function launch(id,from,to){seenShots.add(id);const r=rockets.find(r=>!r.visible);if(!r)return;r.visible=true;r.position.copy(boats[from].pos).setY(2.5);r.userData={to,life:12};if(boats[to]===me)note('Dikkat, roket geliyor!')}
-function usePower(b,i,dt){const mine=b===me&&!b.done;const press=mine&&keys.f;if(mine)keys.f=0;if(!b.rocket||b.done)return;
-if(mine){if(!press)return}else{b.wait-=dt;if(b.wait>0)return}
-const t=ahead(b);if(!t){if(mine)note('Önünde tekne yok');return}
-b.rocket=0;const s=[Math.random().toString(36).slice(2,9),i,boats.indexOf(t)];shots=[...shots.slice(-5),s];launch(...s)}
+function usePower(b,i){if(!b.rocket||b.done)return;b.rocket=0;const t=ahead(b);if(!t)return;
+const s=[Math.random().toString(36).slice(2,9),i,boats.indexOf(t)];shots=[...shots.slice(-5),s];launch(...s)}
 const slot=n=>Number.isInteger(n)&&n>=0&&n<4;
 function readShots(x){if(!Array.isArray(x))return;for(const s of x.slice(-6))if(Array.isArray(s)&&typeof s[0]==='string'&&slot(s[1])&&slot(s[2])&&!seenShots.has(s[0]))launch(s[0],s[1],s[2])}
 function spark(p,n,speed,life){for(let k=0;k<n;k++){const f=fire[ff++%90];f.visible=true;f.life=life;f.position.copy(p);f.vel.set(R()-.5,R()*.7,R()-.5).multiplyScalar(speed)}}
 function powers(dt){
+boats.forEach((b,i)=>{if(state&&!owns(i))claim(b,b.pz??b.pos.z);b.pz=b.pos.z});
 for(const r of rockets){if(!r.visible)continue;const i=r.userData.to,t=boats[i],aim=t.pos.clone().setY(2.5),d=aim.distanceTo(r.position);r.userData.life-=dt;
 if(t.dead>0||t.done||r.userData.life<=0){r.visible=false;continue}
 if(d<Math.max(5,130*dt)){r.visible=false;spark(aim,8,18,.8);
@@ -375,12 +375,11 @@ if(d<Math.max(5,130*dt)){r.visible=false;spark(aim,8,18,.8);
 if(owns(i)){if(t.shield>0){t.shield=0;if(t===me)note('🛡 Kalkan roketi durdurdu!')}else{t.dead=3;t.v=0;t.turbo=0;t.rocket=0}}continue}
 r.lookAt(aim);r.position.addScaledVector(aim.sub(r.position).normalize(),130*dt);spark(r.position,1,3,.45)}
 boats.forEach(b=>{const dead=b.dead>0;if(dead&&!b.wasDead){spark(b.pos.clone().setY(2),34,34,1);if(b===me)note('💥 Patladın! 3 saniye sonra dönüyorsun')}b.wasDead=dead;b.m.visible=!dead;b.bubble.visible=b.shield>0});
-const r0=Math.max(0,Math.ceil((me.pos.z-30-ROW0)/GAP));crates.forEach((c,k)=>{const r=r0+(k/4|0),z=ROW0+r*GAP;c.visible=r<ROWS;c.position.set(cx(z)+LANES[k%4],2.4+Math.sin(time*3+k)*.35,z);c.rotation.set(.25,time*1.4+k,0)});
-noteT-=dt;if(noteT<=0)$('note').textContent='';
-$('item').textContent=me.rocket&&!me.done?(mobile?'🚀 Roket hazır':'🚀 Roket hazır: E tuşu'):''}
+const r0=Math.max(0,Math.ceil((me.pos.z-30-ROW0)/GAP));crates.forEach((c,k)=>{const r=r0+(k/4|0),z=ROW0+r*GAP;c.visible=r<ROWS&&!(taken.get(r*4+k%4)>clock);c.position.set(cx(z)+LANES[k%4],2.4+Math.sin(time*3+k)*.35,z);c.rotation.set(.25,time*1.4+k,0)});
+noteT-=dt;if(noteT<=0)$('note').textContent='';}
 function world(dt){const z0=me.pos.z;
-const w0=Math.floor((z0-80)/40);for(let k=0;k<18;k++){const i=w0+k,z=i*40;for(let q=0;q<2;q++){const w=walls[(((i%18)+18)%18)*2+q];w.g.position.set(cx(z)+w.s*44,0,z);const sl=(cx(z+20)-cx(z-20))/40;w.g.rotation.y=Math.atan(sl);w.g.scale.z=Math.hypot(1,sl)}}
-const a0=Math.floor(z0/250);for(let k=0;k<5;k++){const i=a0+k,z=i*250+120,a=arches[((i%5)+5)%5],end=z>=LEN-130&&z<LEN+120,za=end?LEN:z;a.m.position.set(cx(za),0,za);a.mat.color.setRGB(...(end?[5,2,.2]:[.1,1.6,1.4]))}
+const w0=Math.floor((z0-80)/40);for(let k=0;k<18;k++){const i=w0+k,z=i*40;for(let q=0;q<2;q++){const w=walls[(((i%18)+18)%18)*2+q];const sl=(cx(z+20)-cx(z-20))/40;w.g.position.set(cx(z)+w.s*44*Math.hypot(1,sl),0,z);w.g.rotation.y=Math.atan(sl);w.g.scale.z=Math.hypot(1,sl)}}
+const a0=Math.floor(z0/250);for(let k=0;k<5;k++){const i=a0+k,z=i*250+120,a=arches[((i%5)+5)%5],end=z>=LEN-130&&z<LEN+120,za=end?LEN:z;a.m.position.set(cx(za),0,za);a.m.scale.x=36/34*Math.hypot(1,(cx(za+2)-cx(za-2))/4);a.mat.color.setRGB(...(end?[5,2,.2]:[.1,1.6,1.4]))}
 const d0=Math.max(0,Math.floor((z0-40)/85));for(let k=0;k<8;k++){const i=d0+k,d=dragons[i%8],z=110+i*85,s=i%2?1:-1;
 if(d.id!=i){d.id=i;d.rise=0;d.g.position.set(cx(z)+s*37,0,z);d.g.rotation.y=-s*2.05;d.g.scale.setScalar(1+(i*7%5)*.09)}
 if(z-z0<230)d.rise=Math.min(1,d.rise+dt*.7);const e=1-Math.pow(1-d.rise,3),open=Math.max(0,Math.sin(time*1.6+i*2));
