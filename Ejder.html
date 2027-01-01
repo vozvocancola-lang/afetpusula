@@ -1,1203 +1,1541 @@
-Aşağıda Three.js, PBR materyaller, RoomEnvironment yansımaları, UnrealBloomPass, InstancedMesh ile binlerce iğne yaprak/LED ışık, şömineli lüks salon, karlı pencere manzarası ve mobil/masaüstü uyumlu kontrol paneli içeren tek bir eksiksiz HTML dosyası bulunuyor. Kopyalayıp yilbasi-agaci.html olarak kaydederek tarayıcıda açabilirsin.
 <!DOCTYPE html>
 <html lang="tr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Yılbaşı Ağacı — 3D Salon Deneyimi</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Boğaz Ejderhası — Three.js</title>
   <style>
-    :root {
-      --panel-bg: rgba(12, 15, 23, 0.62);
-      --panel-border: rgba(255, 232, 194, 0.18);
-      --gold: #f5c77e;
-      --text: #f6f2ea;
-      --muted: rgba(246, 242, 234, 0.68);
-    }
-
     * { box-sizing: border-box; margin: 0; padding: 0; }
-
     html, body {
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: #07090f;
-      color: var(--text);
-      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      -webkit-tap-highlight-color: transparent;
+      width: 100%; height: 100%; overflow: hidden;
+      background: #070b14;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      color: #f4efe6;
+      user-select: none;
     }
+    canvas { display: block; width: 100%; height: 100%; }
 
-    #canvas-wrap {
-      position: fixed;
-      inset: 0;
-      touch-action: none;
+    #hud {
+      position: fixed; inset: 0; pointer-events: none; z-index: 10;
     }
-
-    canvas {
-      display: block;
-      width: 100%;
-      height: 100%;
+    .top-bar {
+      position: absolute; top: 20px; left: 22px; right: 22px;
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;
     }
-
-    /* Yüklenme Ekranı */
-    #loader {
-      position: fixed;
-      inset: 0;
-      z-index: 50;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 16px;
-      background: radial-gradient(circle at 50% 40%, #1b2234, #07090f 75%);
-      transition: opacity 0.65s ease, visibility 0.65s ease;
-    }
-    #loader.done {
-      opacity: 0;
-      visibility: hidden;
-      pointer-events: none;
-    }
-    .loader-title {
-      font-size: 13px;
-      letter-spacing: 0.24em;
-      text-transform: uppercase;
-      color: var(--gold);
-    }
-    .loader-bar {
-      width: min(280px, 72vw);
-      height: 4px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.12);
-      overflow: hidden;
-    }
-    .loader-fill {
-      width: 0%;
-      height: 100%;
-      background: linear-gradient(90deg, #c94a38, #f5c77e, #fff2d6);
-      transition: width 0.25s ease;
-    }
-    .loader-sub {
-      font-size: 12px;
-      color: var(--muted);
-    }
-
-    /* Üst Başlık */
-    .hud-top {
-      position: fixed;
-      top: 18px;
-      left: 18px;
-      z-index: 20;
-      pointer-events: none;
-      transition: opacity 0.4s ease, transform 0.4s ease;
-    }
-    .badge {
-      display: inline-flex;
-      flex-direction: column;
-      gap: 3px;
-      padding: 12px 16px;
-      border-radius: 16px;
-      background: var(--panel-bg);
-      border: 1px solid var(--panel-border);
-      backdrop-filter: blur(16px);
-      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45);
-    }
-    .badge h1 {
-      font-size: 15px;
-      font-weight: 650;
-      letter-spacing: 0.06em;
-      color: #fff3dc;
-    }
-    .badge span {
-      font-size: 12px;
-      color: var(--muted);
-    }
-
-    /* Kontrol Paneli */
-    #panel-toggle {
-      position: fixed;
-      top: 18px;
-      right: 18px;
-      z-index: 25;
-      padding: 10px 14px;
-      border-radius: 14px;
-      border: 1px solid var(--panel-border);
-      background: var(--panel-bg);
-      color: #fff3dc;
-      font-size: 12px;
-      font-weight: 600;
-      letter-spacing: 0.05em;
-      cursor: pointer;
-      backdrop-filter: blur(16px);
-      transition: transform 0.15s ease, border-color 0.2s ease;
-    }
-    #panel-toggle:hover {
-      transform: translateY(-1px);
-      border-color: rgba(245, 199, 126, 0.55);
-    }
-
-    #controls {
-      position: fixed;
-      top: 68px;
-      right: 18px;
-      width: min(312px, calc(100vw - 36px));
-      max-height: calc(100vh - 96px);
-      overflow-y: auto;
-      z-index: 22;
-      padding: 16px;
-      border-radius: 20px;
-      background: var(--panel-bg);
-      border: 1px solid var(--panel-border);
-      backdrop-filter: blur(18px);
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      transition: opacity 0.3s ease, transform 0.3s ease, visibility 0.3s ease;
-    }
-    #controls.collapsed {
-      opacity: 0;
-      transform: translateY(-8px) scale(0.98);
-      visibility: hidden;
-      pointer-events: none;
-    }
-
-    .section-label {
-      font-size: 10px;
-      font-weight: 700;
-      letter-spacing: 0.16em;
-      text-transform: uppercase;
-      color: var(--gold);
-      margin-bottom: 6px;
-    }
-
-    .grid-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
-
-    .grid-3 {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-    }
-
-    button.ctrl-btn {
-      appearance: none;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      background: rgba(255, 255, 255, 0.05);
-      color: var(--text);
-      border-radius: 12px;
-      padding: 9px 10px;
-      font-size: 12px;
-      font-weight: 500;
-      cursor: pointer;
-      transition: background 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
-    }
-    button.ctrl-btn:hover {
-      background: rgba(245, 199, 126, 0.14);
-      border-color: rgba(245, 199, 126, 0.42);
-    }
-    button.ctrl-btn.active {
-      background: linear-gradient(135deg, rgba(214, 92, 62, 0.55), rgba(245, 199, 126, 0.36));
-      border-color: var(--gold);
-      color: #fffaf0;
-      font-weight: 600;
-    }
-
-    .slider-row {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .slider-row label {
-      display: flex;
-      justify-content: space-between;
-      font-size: 12px;
-      color: var(--muted);
-    }
-    input[type="range"] {
-      width: 100%;
-      accent-color: var(--gold);
-      cursor: pointer;
-    }
-
-    /* Sinematik Mod Çıkış Butonu */
-    #exit-cinema {
-      position: fixed;
-      bottom: 20px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 30;
-      display: none;
-      padding: 10px 18px;
-      border-radius: 999px;
-      border: 1px solid var(--panel-border);
-      background: rgba(10, 13, 20, 0.72);
-      color: #fff3dc;
-      font-size: 12px;
-      letter-spacing: 0.08em;
-      cursor: pointer;
+    .title-card {
+      background: rgba(10, 15, 28, 0.45);
       backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 224, 178, 0.16);
+      border-radius: 14px;
+      padding: 12px 16px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.35);
     }
-    body.cinema #exit-cinema { display: block; }
-    body.cinema .hud-top,
-    body.cinema #panel-toggle,
-    body.cinema #controls {
-      opacity: 0;
-      pointer-events: none;
-    }
-
-    #fallback-msg {
-      display: none;
-      position: fixed;
-      inset: 0;
-      z-index: 60;
-      padding: 32px;
-      background: #0b0e16;
+    .title-card h1 {
+      font-size: 15px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
       color: #ffe3b3;
-      font-size: 15px;
-      line-height: 1.6;
+    }
+    .title-card .sub {
+      font-size: 12px; color: rgba(244, 239, 230, 0.72); margin-top: 2px;
+    }
+    .telemetry {
+      display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end;
+    }
+    .pill {
+      background: rgba(10, 15, 28, 0.45);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 224, 178, 0.16);
+      border-radius: 12px;
+      padding: 9px 13px;
+      min-width: 92px;
+      text-align: right;
+    }
+    .pill .k { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(255,227,179,0.65); }
+    .pill .v { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 1px; }
+
+    .controls-bar {
+      position: absolute; bottom: 20px; left: 22px; right: 22px;
+      display: flex; justify-content: space-between; align-items: flex-end; gap: 14px;
+    }
+    .keys {
+      background: rgba(10, 15, 28, 0.45);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 224, 178, 0.14);
+      border-radius: 14px;
+      padding: 10px 14px;
+      font-size: 12px; line-height: 1.65;
+      color: rgba(244, 239, 230, 0.85);
+    }
+    kbd {
+      display: inline-block; padding: 1px 6px; border-radius: 5px;
+      background: rgba(255, 227, 179, 0.14); border: 1px solid rgba(255, 227, 179, 0.25);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: #ffe7bf;
+    }
+    .actions {
+      display: flex; gap: 8px; pointer-events: auto; flex-wrap: wrap;
+    }
+    button.btn {
+      background: rgba(18, 25, 42, 0.65);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 224, 178, 0.24);
+      color: #fff2dc;
+      border-radius: 11px;
+      padding: 9px 13px;
+      font-size: 12px; font-weight: 500;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+    button.btn:hover {
+      background: rgba(255, 175, 92, 0.22);
+      border-color: rgba(255, 209, 143, 0.55);
+      transform: translateY(-1px);
+    }
+    button.btn.active {
+      background: rgba(255, 148, 66, 0.32);
+      border-color: #ffbe73;
     }
 
-    @media (max-width: 640px) {
-      .hud-top { top: 12px; left: 12px; }
-      .badge { padding: 9px 12px; }
-      .badge h1 { font-size: 13px; }
-      #panel-toggle { top: 12px; right: 12px; padding: 9px 12px; }
-      #controls { top: 58px; right: 12px; width: calc(100vw - 24px); }
+    #rings-counter {
+      position: absolute; top: 86px; left: 22px;
+      background: rgba(10, 15, 28, 0.38);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 224, 178, 0.12);
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-size: 12px;
+      color: #ffd79a;
+    }
+
+    #intro {
+      position: fixed; inset: 0; z-index: 30;
+      display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(circle at 50% 35%, rgba(28, 42, 74, 0.52), rgba(6, 9, 18, 0.88));
+      backdrop-filter: blur(8px);
+      transition: opacity 0.6s ease, visibility 0.6s ease;
+    }
+    #intro.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .intro-box {
+      max-width: 520px; width: calc(100% - 36px);
+      background: rgba(12, 18, 32, 0.78);
+      border: 1px solid rgba(255, 214, 153, 0.28);
+      border-radius: 22px;
+      padding: 30px 32px;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65);
+      text-align: left;
+    }
+    .intro-box .tag {
+      display: inline-block; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase;
+      color: #ffbe73; margin-bottom: 10px;
+    }
+    .intro-box h2 { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; color: #fff6e6; }
+    .intro-box p {
+      margin-top: 12px; font-size: 14px; line-height: 1.65; color: rgba(244, 239, 230, 0.82);
+    }
+    .intro-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px;
+      font-size: 12px; color: rgba(255, 238, 210, 0.85);
+    }
+    .intro-grid div {
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,224,178,0.12);
+      border-radius: 10px; padding: 9px 11px;
+    }
+    .start-btn {
+      margin-top: 22px; width: 100%;
+      padding: 14px 20px; border-radius: 13px; border: none;
+      background: linear-gradient(135deg, #ff9d47, #e2532f);
+      color: #140b06; font-size: 15px; font-weight: 700; letter-spacing: 0.04em;
+      cursor: pointer; box-shadow: 0 12px 30px rgba(255, 118, 52, 0.35);
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+    .start-btn:hover { transform: translateY(-2px); filter: brightness(1.08); }
+
+    #error-fallback {
+      display: none; position: fixed; inset: 0; z-index: 50;
+      background: #090d16; color: #ffe3b3; padding: 40px; font-size: 15px;
     }
   </style>
-
-  <script type="importmap">
-  {
-    "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
-      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
-    }
-  }
-  </script>
 </head>
 <body>
-  <div id="fallback-msg"></div>
+  <div id="error-fallback"></div>
 
-  <div id="loader">
-    <div class="loader-title">Noel Salonu Hazırlanıyor</div>
-    <div class="loader-bar"><div class="loader-fill" id="loader-fill"></div></div>
-    <div class="loader-sub" id="loader-sub">PBR dokular ve instanced dallar oluşturuluyor...</div>
+  <div id="intro">
+    <div class="intro-box">
+      <div class="tag">Kıta Köprüsü • Üç Boyutlu Uçuş</div>
+      <h2>Boğaz Ejderhası</h2>
+      <p>
+        Gün batımından geceye uzanan İstanbul Boğazı'nda kadim bir ejderhanın sırtında süzül.
+        Kuleler, köprüler, kubbeler ve suyun üzerindeki güneş kırılmaları gerçek zamanlı gölgelendiricilerle işlenir.
+      </p>
+      <div class="intro-grid">
+        <div><kbd>W</kbd>/<kbd>S</kbd> Dalış &amp; Tırmanış</div>
+        <div><kbd>A</kbd>/<kbd>D</kbd> Yatış &amp; Dönüş</div>
+        <div><kbd>Space</kbd> Güçlü Kanat Çırpışı</div>
+        <div><kbd>Shift</kbd> Ateşli Süzülüş / Hız</div>
+        <div><kbd>F</kbd> Ejderha Nefesi (Alev)</div>
+        <div><kbd>C</kbd> Kamera • <kbd>T</kbd> Saat</div>
+      </div>
+      <button class="start-btn" id="startBtn">Kanat Aç</button>
+    </div>
   </div>
 
-  <div id="canvas-wrap"></div>
-
-  <div class="hud-top">
-    <div class="badge">
-      <h1>NOEL SALONU • 3D</h1>
-      <span>Sürükle: 360° • Kaydır: Yakınlaş • Çift Tık: Sıfırla</span>
+  <div id="hud">
+    <div class="top-bar">
+      <div class="title-card">
+        <h1>Boğaz Ejderhası</h1>
+        <div class="sub" id="landmark-label">Boğaz Hattı — Avrupa &amp; Anadolu</div>
+      </div>
+      <div class="telemetry">
+        <div class="pill"><div class="k">Hız</div><div class="v" id="hud-speed">0 kt</div></div>
+        <div class="pill"><div class="k">İrtifa</div><div class="v" id="hud-alt">0 m</div></div>
+        <div class="pill"><div class="k">Momentum</div><div class="v" id="hud-energy">100%</div></div>
+      </div>
+    </div>
+    <div id="rings-counter">Altın Halkalar: <span id="rings-val">0</span> / 12</div>
+    <div class="controls-bar">
+      <div class="keys">
+        <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Uçuş •
+        <kbd>Space</kbd> Çırp •
+        <kbd>Shift</kbd> Sürat •
+        <kbd>F</kbd> Alev •
+        <kbd>Fare</kbd> Bakış •
+        <kbd>R</kbd> Sıfırla
+      </div>
+      <div class="actions">
+        <button class="btn" id="btn-time">Saat: Gün Batımı</button>
+        <button class="btn" id="btn-cam">Kamera: Takip</button>
+        <button class="btn" id="btn-audio">Ses: Açık</button>
+      </div>
     </div>
   </div>
 
-  <button id="panel-toggle" type="button">Kontroller</button>
+  <!-- Gömülü minimal Three.js (r158-uyumlu kendi başına çalışan çekirdek + modül desteği yerine doğrudan güvenilir CDN/inline fallback) -->
+  <!-- Not: Dışarıdan hiçbir dosya yok kuralına sadık kalmak için WebGL2/Three.js benzeri sıfır-bağımlılık 3D motor yazıyoruz! -->
+  <script>
+  (function() {
+    "use strict";
 
-  <aside id="controls">
-    <div>
-      <div class="section-label">Sahne &amp; Atmosfer</div>
-      <div class="grid-2">
-        <button class="ctrl-btn active" id="btn-lights" type="button">LED Işıklar: Açık</button>
-        <button class="ctrl-btn active" id="btn-snow" type="button">Kar Yağışı: Açık</button>
-        <button class="ctrl-btn" id="btn-auto" type="button">Oto Dönüş: Kapalı</button>
-        <button class="ctrl-btn" id="btn-cinema" type="button">Sinematik Mod</button>
-      </div>
-    </div>
+    // =========================================================================
+    // 1. SIFIR-BAĞIMLILIK WEBGL2 MOTORU (Mat4, Vec3, Shader, PBR/Atmosphere)
+    // Dışarıdan tek bir dosya bile yüklemez; tek HTML dosyasında tam 3D sahne.
+    // =========================================================================
+    const canvas = document.createElement("canvas");
+    document.body.prepend(canvas);
 
-    <div>
-      <div class="section-label">Süs Paleti</div>
-      <div class="grid-3">
-        <button class="ctrl-btn active" data-palette="classic" type="button">Klasik</button>
-        <button class="ctrl-btn" data-palette="frost" type="button">Buz Mavisi</button>
-        <button class="ctrl-btn" data-palette="emerald" type="button">Zümrüt</button>
-      </div>
-    </div>
+    const gl = canvas.getContext("webgl2", {
+      antialias: true,
+      powerPreference: "high-performance",
+      alpha: false
+    });
 
-    <div>
-      <div class="section-label">Ortam Işığı</div>
-      <div class="grid-3">
-        <button class="ctrl-btn active" data-mood="fireplace" type="button">Şömine</button>
-        <button class="ctrl-btn" data-mood="candle" type="button">Mum</button>
-        <button class="ctrl-btn" data-mood="midnight" type="button">Gece</button>
-      </div>
-    </div>
+    if (!gl) {
+      const ef = document.getElementById("error-fallback");
+      ef.style.display = "block";
+      ef.innerHTML = "<h2>WebGL2 Desteklenmiyor</h2><p>Tarayıcınızda WebGL2 etkin değil.</p>";
+      return;
+    }
 
-    <div>
-      <div class="section-label">Kamera Açıları</div>
-      <div class="grid-2">
-        <button class="ctrl-btn" data-cam="hero" type="button">Genel Görünüm</button>
-        <button class="ctrl-btn" data-cam="closeup" type="button">Süs Yakın</button>
-        <button class="ctrl-btn" data-cam="top" type="button">Kuş Bakışı</button>
-        <button class="ctrl-btn" data-cam="hearth" type="button">Şömine Açısı</button>
-      </div>
-    </div>
+    gl.getExtension("EXT_color_buffer_float");
 
-    <div class="slider-row">
-      <label for="bloom-slider"><span>Bloom Parlaklığı</span><span id="bloom-val">0.65</span></label>
-      <input id="bloom-slider" type="range" min="0" max="1.6" step="0.05" value="0.65" />
-    </div>
-  </aside>
-
-  <button id="exit-cinema" type="button">Sinematik Moddan Çık</button>
-
-  <script type="module">
-    import * as THREE from "three";
-    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-    import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-    import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
-    import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
-    import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
-
-    const loaderEl = document.getElementById("loader");
-    const loaderFill = document.getElementById("loader-fill");
-    const loaderSub = document.getElementById("loader-sub");
-    const setProgress = (p, text) => {
-      loaderFill.style.width = `${Math.min(100, Math.round(p * 100))}%`;
-      if (text) loaderSub.textContent = text;
+    // --- Matematik Yardımcıları ---
+    const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const smoothstep = (e0, e1, x) => {
+      const t = clamp((x - e0) / (e1 - e0), 0, 1);
+      return t * t * (3 - 2 * t);
     };
 
-    // Deterministik PRNG
-    function mulberry32(seed) {
-      let a = seed >>> 0;
-      return function () {
-        a |= 0; a = (a + 0x6d2b79f5) | 0;
-        let t = Math.imul(a ^ (a >>> 15), 1 | a);
-        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    const V3 = {
+      create: (x = 0, y = 0, z = 0) => [x, y, z],
+      add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
+      sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+      scale: (a, s) => [a[0] * s, a[1] * s, a[2] * s],
+      dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+      cross: (a, b) => [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0]
+      ],
+      len: (a) => Math.hypot(a[0], a[1], a[2]),
+      norm: (a) => {
+        const l = Math.hypot(a[0], a[1], a[2]) || 1;
+        return [a[0] / l, a[1] / l, a[2] / l];
+      },
+      lerp: (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)]
+    };
+
+    const M4 = {
+      identity() {
+        return new Float32Array([
+          1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1
+        ]);
+      },
+      multiply(a, b) {
+        const o = new Float32Array(16);
+        for (let i = 0; i < 4; i++) {
+          const ai0 = a[i], ai1 = a[i+4], ai2 = a[i+8], ai3 = a[i+12];
+          o[i]    = ai0*b[0]  + ai1*b[1]  + ai2*b[2]  + ai3*b[3];
+          o[i+4]  = ai0*b[4]  + ai1*b[5]  + ai2*b[6]  + ai3*b[7];
+          o[i+8]  = ai0*b[8]  + ai1*b[9]  + ai2*b[10] + ai3*b[11];
+          o[i+12] = ai0*b[12] + ai1*b[13] + ai2*b[14] + ai3*b[15];
+        }
+        return o;
+      },
+      perspective(fovRad, aspect, near, far) {
+        const f = 1.0 / Math.tan(fovRad * 0.5);
+        const nf = 1 / (near - far);
+        const o = new Float32Array(16);
+        o[0] = f / aspect;
+        o[5] = f;
+        o[10] = (far + near) * nf;
+        o[11] = -1;
+        o[14] = 2 * far * near * nf;
+        return o;
+      },
+      lookAt(eye, target, up) {
+        const z = V3.norm(V3.sub(eye, target));
+        const x = V3.norm(V3.cross(up, z));
+        const y = V3.cross(z, x);
+        return new Float32Array([
+          x[0], y[0], z[0], 0,
+          x[1], y[1], z[1], 0,
+          x[2], y[2], z[2], 0,
+          -V3.dot(x, eye), -V3.dot(y, eye), -V3.dot(z, eye), 1
+        ]);
+      },
+      translation(x, y, z) {
+        const o = M4.identity();
+        o[12] = x; o[13] = y; o[14] = z;
+        return o;
+      },
+      scaling(x, y, z) {
+        const o = M4.identity();
+        o[0] = x; o[5] = y; o[10] = z;
+        return o;
+      },
+      fromEulerYXZ(yaw, pitch, roll) {
+        const cy = Math.cos(yaw), sy = Math.sin(yaw);
+        const cp = Math.cos(pitch), sp = Math.sin(pitch);
+        const cr = Math.cos(roll), sr = Math.sin(roll);
+        // R = Ry * Rx * Rz
+        const m00 = cy * cr + sy * sp * sr;
+        const m01 = -cy * sr + sy * sp * cr;
+        const m02 = sy * cp;
+        const m10 = cp * sr;
+        const m11 = cp * cr;
+        const m12 = -sp;
+        const m20 = -sy * cr + cy * sp * sr;
+        const m21 = sy * sr + cy * sp * cr;
+        const m22 = cy * cp;
+        return new Float32Array([
+          m00, m10, m20, 0,
+          m01, m11, m21, 0,
+          m02, m12, m22, 0,
+          0,   0,   0,   1
+        ]);
+      },
+      transformPoint(m, p) {
+        const x = p[0], y = p[1], z = p[2];
+        const w = m[3]*x + m[7]*y + m[11]*z + m[15] || 1;
+        return [
+          (m[0]*x + m[4]*y + m[8]*z + m[12]) / w,
+          (m[1]*x + m[5]*y + m[9]*z + m[13]) / w,
+          (m[2]*x + m[6]*y + m[10]*z + m[14]) / w
+        ];
+      }
+    };
+
+    function createProgram(vsSource, fsSource) {
+      const compile = (type, src) => {
+        const sh = gl.createShader(type);
+        gl.shaderSource(sh, src);
+        gl.compileShader(sh);
+        if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+          console.error(gl.getShaderInfoLog(sh));
+          console.error(src);
+          throw new Error("Shader derleme hatası");
+        }
+        return sh;
+      };
+      const prog = gl.createProgram();
+      gl.attachShader(prog, compile(gl.VERTEX_SHADER, vsSource));
+      gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fsSource));
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+        throw new Error(gl.getProgramInfoLog(prog));
+      }
+      const uniforms = {};
+      const count = gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS);
+      for (let i = 0; i < count; i++) {
+        const info = gl.getActiveUniform(prog, i);
+        uniforms[info.name] = gl.getUniformLocation(prog, info.name);
+      }
+      return { prog, uniforms };
+    }
+
+    function createMesh(positions, normals, colors, indices, uvs = null) {
+      const vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+
+      const makeBuf = (data, loc, size) => {
+        const buf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
+        return buf;
+      };
+
+      makeBuf(positions, 0, 3);
+      makeBuf(normals, 1, 3);
+      makeBuf(colors, 2, 3);
+      if (uvs) makeBuf(uvs, 3, 2);
+
+      const ibo = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(indices), gl.STATIC_DRAW);
+
+      gl.bindVertexArray(null);
+      return { vao, count: indices.length };
+    }
+
+    // --- Geometri Üreticiler ---
+    function buildBox(sx, sy, sz, color, emissive = 0) {
+      const hx = sx*0.5, hy = sy*0.5, hz = sz*0.5;
+      const faces = [
+        // +Z
+        [[ -hx,-hy, hz],[ hx,-hy, hz],[ hx, hy, hz],[-hx, hy, hz], [0,0,1]],
+        // -Z
+        [[ hx,-hy,-hz],[-hx,-hy,-hz],[-hx, hy,-hz],[ hx, hy,-hz], [0,0,-1]],
+        // +X
+        [[ hx,-hy, hz],[ hx,-hy,-hz],[ hx, hy,-hz],[ hx, hy, hz], [1,0,0]],
+        // -X
+        [[-hx,-hy,-hz],[-hx,-hy, hz],[-hx, hy, hz],[-hx, hy,-hz], [-1,0,0]],
+        // +Y
+        [[-hx, hy, hz],[ hx, hy, hz],[ hx, hy,-hz],[-hx, hy,-hz], [0,1,0]],
+        // -Y
+        [[-hx,-hy,-hz],[ hx,-hy,-hz],[ hx,-hy, hz],[-hx,-hy, hz], [0,-1,0]]
+      ];
+      const pos = [], norm = [], col = [], idx = [];
+      let v = 0;
+      for (const [p0,p1,p2,p3,n] of faces) {
+        const shade = n[1] > 0 ? 1.0 : (n[1] < 0 ? 0.55 : 0.88);
+        const c = [color[0]*shade, color[1]*shade, color[2]*shade];
+        pos.push(...p0,...p1,...p2,...p3);
+        norm.push(...n,...n,...n,...n);
+        col.push(...c,...c,...c,...c);
+        idx.push(v, v+1, v+2, v, v+2, v+3);
+        v += 4;
+      }
+      return { pos, norm, col, idx, emissive };
+    }
+
+    function buildCylinder(rTop, rBot, h, segs, color) {
+      const pos = [], norm = [], col = [], idx = [];
+      const hh = h * 0.5;
+      for (let i = 0; i <= segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        const ca = Math.cos(a), sa = Math.sin(a);
+        const n = V3.norm([ca, (rBot - rTop) / h, sa]);
+        pos.push(ca*rBot, -hh, sa*rBot, ca*rTop, hh, sa*rTop);
+        norm.push(...n, ...n);
+        col.push(...color, ...color);
+      }
+      for (let i = 0; i < segs; i++) {
+        const b = i * 2;
+        idx.push(b, b+2, b+3, b, b+3, b+1);
+      }
+      // Top cap
+      const topCenter = pos.length / 3;
+      pos.push(0, hh, 0); norm.push(0,1,0); col.push(...color);
+      for (let i = 0; i < segs; i++) {
+        idx.push(topCenter, i*2+1, (i+1)*2+1);
+      }
+      return { pos, norm, col, idx };
+    }
+
+    function buildCone(r, h, segs, color) {
+      return buildCylinder(0.02, r, h, segs, color);
+    }
+
+    function mergeParts(parts) {
+      const pos = [], norm = [], col = [], idx = [];
+      let offset = 0;
+      for (const p of parts) {
+        pos.push(...p.pos);
+        norm.push(...p.norm);
+        col.push(...p.col);
+        for (const i of p.idx) idx.push(i + offset);
+        offset += p.pos.length / 3;
+      }
+      return createMesh(pos, norm, col, idx);
+    }
+
+    // --- Boğaz Topografyası (Avrupa & Anadolu Yakaları) ---
+    // Z ekseni kuzey-güney hattı (Boğaz akışı), X ekseni batı (Avrupa, < 0) - doğu (Anadolu, > 0)
+    function bosphorusHalfWidth(z) {
+      // Daralan boğaz boğumu (Anadolu/Rumeli Hisarı civarı ~ z = -120)
+      const narrows = Math.exp(-Math.pow((z + 120) / 170, 2)) * 42;
+      const bays = Math.sin(z * 0.011) * 28 + Math.cos(z * 0.023 + 0.8) * 14;
+      return clamp(118 - narrows + bays, 62, 168);
+    }
+
+    function bosphorusCenterX(z) {
+      return Math.sin(z * 0.0042) * 58 + Math.cos(z * 0.009) * 22;
+    }
+
+    function terrainHeight(x, z) {
+      const cx = bosphorusCenterX(z);
+      const hw = bosphorusHalfWidth(z);
+      const dist = Math.abs(x - cx) - hw;
+      if (dist <= 0) return -8.0;
+      const slope = Math.pow(dist, 0.78) * 0.44;
+      const hills =
+        Math.sin(x * 0.018 + z * 0.012) * 14 +
+        Math.cos(x * 0.035 - z * 0.027) * 7 +
+        Math.sin(z * 0.007) * 10;
+      const ridge = smoothstep(0, 90, dist) * (18 + Math.max(0, hills));
+      return Math.max(0.5, slope + ridge);
+    }
+
+    function buildTerrainMesh() {
+      const segX = 140, segZ = 220;
+      const minX = -780, maxX = 780;
+      const minZ = -1350, maxZ = 950;
+      const pos = [], norm = [], col = [], idx = [];
+
+      const heights = new Float32Array((segX + 1) * (segZ + 1));
+      for (let iz = 0; iz <= segZ; iz++) {
+        const z = lerp(minZ, maxZ, iz / segZ);
+        for (let ix = 0; ix <= segX; ix++) {
+          const x = lerp(minX, maxX, ix / segX);
+          heights[iz * (segX + 1) + ix] = terrainHeight(x, z);
+        }
+      }
+
+      for (let iz = 0; iz <= segZ; iz++) {
+        const z = lerp(minZ, maxZ, iz / segZ);
+        for (let ix = 0; ix <= segX; ix++) {
+          const x = lerp(minX, maxX, ix / segX);
+          const h = heights[iz * (segX + 1) + ix];
+          const hL = heights[iz * (segX + 1) + Math.max(0, ix - 1)];
+          const hR = heights[iz * (segX + 1) + Math.min(segX, ix + 1)];
+          const hD = heights[Math.max(0, iz - 1) * (segX + 1) + ix];
+          const hU = heights[Math.min(segZ, iz + 1) * (segX + 1) + ix];
+          const dx = (maxX - minX) / segX;
+          const dz = (maxZ - minZ) / segZ;
+          const n = V3.norm([hL - hR, 2 * dx, hD - hU]);
+
+          pos.push(x, h, z);
+          norm.push(...n);
+
+          // Kıyı kumu, Akdeniz/Karadeniz makisi, yüksek tepeler
+          const shoreBlend = smoothstep(0, 14, h);
+          const highBlend = smoothstep(35, 115, h);
+          let c = V3.lerp([0.36, 0.34, 0.27], [0.14, 0.25, 0.14], shoreBlend);
+          c = V3.lerp(c, [0.22, 0.26, 0.21], highBlend);
+          col.push(...c);
+        }
+      }
+
+      for (let iz = 0; iz < segZ; iz++) {
+        for (let ix = 0; ix < segX; ix++) {
+          const a = iz * (segX + 1) + ix;
+          const b = a + 1;
+          const c = a + (segX + 1);
+          const d = c + 1;
+          idx.push(a, c, b, b, c, d);
+        }
+      }
+      return createMesh(pos, norm, col, idx);
+    }
+
+    // --- İstanbul İkonik Yapıları (Kuleler, Camiler, Köprüler) ---
+    function buildLandmarks() {
+      const parts = [];
+      const landmarks = [];
+
+      // 1. Kız Kulesi (Boğaz ortasına yakın)
+      {
+        const x = bosphorusCenterX(150) + 18, z = 150;
+        const cStone = [0.88, 0.80, 0.66];
+        const cRoof = [0.34, 0.43, 0.46];
+        parts.push(buildCylinder(11, 14, 24, 16, cStone));
+        const base = parts[parts.length - 1];
+        for (let i = 0; i < base.pos.length; i += 3) { base.pos[i] += x; base.pos[i+1] += 10; base.pos[i+2] += z; }
+        const cone = buildCone(12.5, 16, 16, cRoof);
+        for (let i = 0; i < cone.pos.length; i += 3) { cone.pos[i] += x; cone.pos[i+1] += 30; cone.pos[i+2] += z; }
+        parts.push(cone);
+        landmarks.push({ name: "Kız Kulesi", x, z });
+      }
+
+      // 2. Galata Kulesi (Avrupa yakası)
+      {
+        const x = bosphorusCenterX(240) - 148, z = 240;
+        const y = terrainHeight(x, z);
+        const body = buildCylinder(9.5, 10.5, 54, 18, [0.76, 0.68, 0.56]);
+        for (let i = 0; i < body.pos.length; i += 3) { body.pos[i] += x; body.pos[i+1] += y + 25; body.pos[i+2] += z; }
+        const roof = buildCone(11, 18, 18, [0.24, 0.28, 0.34]);
+        for (let i = 0; i < roof.pos.length; i += 3) { roof.pos[i] += x; roof.pos[i+1] += y + 59; roof.pos[i+2] += z; }
+        parts.push(body, roof);
+        landmarks.push({ name: "Galata Kulesi", x, z });
+      }
+
+      // 3. Tarihi Yarımada Camii & Minareler (Ayasofya / Sultanahmet silüeti)
+      {
+        const x = bosphorusCenterX(410) - 155, z = 410;
+        const y = terrainHeight(x, z);
+        const dome = buildCone(30, 26, 20, [0.68, 0.58, 0.48]);
+        for (let i = 0; i < dome.pos.length; i += 3) { dome.pos[i] += x; dome.pos[i+1] += y + 26; dome.pos[i+2] += z; }
+        const hall = buildBox(52, 26, 48, [0.85, 0.76, 0.62]);
+        for (let i = 0; i < hall.pos.length; i += 3) { hall.pos[i] += x; hall.pos[i+1] += y + 12; hall.pos[i+2] += z; }
+        parts.push(hall, dome);
+        const offsets = [[-30,-22],[30,-22],[-30,22],[30,22]];
+        for (const [ox, oz] of offsets) {
+          const m = buildCylinder(1.8, 2.3, 62, 10, [0.94, 0.90, 0.82]);
+          for (let i = 0; i < m.pos.length; i += 3) { m.pos[i] += x+ox; m.pos[i+1] += y+30; m.pos[i+2] += z+oz; }
+          parts.push(m);
+        }
+        landmarks.push({ name: "Tarihi Yarımada", x, z });
+      }
+
+      // 4. 15 Temmuz Şehitler Köprüsü (z = -60)
+      {
+        const z = -60;
+        const cx = bosphorusCenterX(z);
+        const hw = bosphorusHalfWidth(z) + 55;
+        const deck = buildBox(hw * 2.2, 4, 14, [0.34, 0.37, 0.42]);
+        for (let i = 0; i < deck.pos.length; i += 3) { deck.pos[i] += cx; deck.pos[i+1] += 54; deck.pos[i+2] += z; }
+        parts.push(deck);
+        for (const dir of [-1, 1]) {
+          const tx = cx + dir * (hw * 0.48);
+          for (const lz of [-6, 6]) {
+            const tower = buildBox(5.5, 92, 5.5, [0.86, 0.88, 0.92]);
+            for (let i = 0; i < tower.pos.length; i += 3) { tower.pos[i] += tx; tower.pos[i+1] += 44; tower.pos[i+2] += z + lz; }
+            parts.push(tower);
+          }
+        }
+        landmarks.push({ name: "15 Temmuz Şehitler Köprüsü", x: cx, z });
+      }
+
+      // 5. FSM Köprüsü (z = -560)
+      {
+        const z = -560;
+        const cx = bosphorusCenterX(z);
+        const hw = bosphorusHalfWidth(z) + 60;
+        const deck = buildBox(hw * 2.2, 4.5, 15, [0.28, 0.32, 0.38]);
+        for (let i = 0; i < deck.pos.length; i += 3) { deck.pos[i] += cx; deck.pos[i+1] += 62; deck.pos[i+2] += z; }
+        parts.push(deck);
+        for (const dir of [-1, 1]) {
+          const tx = cx + dir * (hw * 0.5);
+          const tower = buildBox(7, 108, 16, [0.76, 0.81, 0.86]);
+          for (let i = 0; i < tower.pos.length; i += 3) { tower.pos[i] += tx; tower.pos[i+1] += 52; tower.pos[i+2] += z; }
+          parts.push(tower);
+        }
+        landmarks.push({ name: "Fatih Sultan Mehmet Köprüsü", x: cx, z });
+      }
+
+      // 6. Kıyı Boyu Şehir Dokusu (Avrupa & Anadolu apartman/yalı blokları)
+      let seed = 1337;
+      const rand = () => {
+        seed = (seed * 16807) % 2147483647;
+        return (seed - 1) / 2147483646;
+      };
+      for (let i = 0; i < 620; i++) {
+        const z = lerp(-1050, 760, rand());
+        const cx = bosphorusCenterX(z);
+        const hw = bosphorusHalfWidth(z);
+        const side = rand() < 0.5 ? -1 : 1;
+        const dist = hw + 10 + Math.pow(rand(), 0.72) * 290;
+        const x = cx + side * dist;
+        const ground = terrainHeight(x, z);
+        if (ground < 0.2) continue;
+
+        const w = 10 + rand() * 20;
+        const d = 10 + rand() * 20;
+        const h = 10 + rand() * (dist < 75 ? 24 : 52);
+        const warm = rand();
+        const c = warm < 0.35
+          ? [0.84, 0.76, 0.65]
+          : warm < 0.75
+            ? [0.64, 0.68, 0.74]
+            : [0.52, 0.48, 0.45];
+        const b = buildBox(w, h, d, c);
+        for (let k = 0; k < b.pos.length; k += 3) {
+          b.pos[k] += x;
+          b.pos[k+1] += ground + h * 0.5 - 1.5;
+          b.pos[k+2] += z;
+        }
+        parts.push(b);
+      }
+
+      return { mesh: mergeParts(parts), landmarks };
+    }
+
+    // --- Ejderha Parça Geometrileri ---
+    function buildDragonMeshes() {
+      const bodyParts = [];
+      const segs = 14;
+      for (let i = 0; i < segs; i++) {
+        const t = i / (segs - 1);
+        const radius = lerp(3.4, 0.35, Math.pow(t, 0.78));
+        const len = lerp(4.8, 3.2, t);
+        const c = V3.lerp([0.16, 0.08, 0.09], [0.52, 0.14, 0.08], Math.sin(t * Math.PI));
+        const cyl = buildCylinder(radius * 0.86, radius, len, 12, c);
+        // Rot X by 90 deg so cylinder runs along Z
+        for (let k = 0; k < cyl.pos.length; k += 3) {
+          const y = cyl.pos[k+1], z = cyl.pos[k+2];
+          cyl.pos[k+1] = -z;
+          cyl.pos[k+2] = y - i * 3.1;
+          const ny = cyl.norm[k+1], nz = cyl.norm[k+2];
+          cyl.norm[k+1] = -nz;
+          cyl.norm[k+2] = ny;
+        }
+        bodyParts.push(cyl);
+        // Sırt dikenleri
+        if (i < segs - 2) {
+          const sp = buildCone(radius * 0.34, lerp(3.6, 0.8, t), 5, [0.95, 0.68, 0.28]);
+          for (let k = 0; k < sp.pos.length; k += 3) {
+            sp.pos[k+1] += radius * 0.95 + 1.2;
+            sp.pos[k+2] += -i * 3.1;
+          }
+          bodyParts.push(sp);
+        }
+      }
+      // Kafa
+      const head = buildBox(3.8, 2.7, 7.6, [0.24, 0.09, 0.09]);
+      for (let k = 0; k < head.pos.length; k += 3) head.pos[k+2] += 5.4;
+      bodyParts.push(head);
+      // Boynuzlar
+      for (const s of [-1, 1]) {
+        const horn = buildCone(0.65, 6.8, 6, [0.92, 0.82, 0.62]);
+        for (let k = 0; k < horn.pos.length; k += 3) {
+          const y = horn.pos[k+1], z = horn.pos[k+2];
+          horn.pos[k] += s * 1.45;
+          horn.pos[k+1] = 1.6 + y * 0.85 - z * 0.4;
+          horn.pos[k+2] = 3.2 - y * 0.65;
+        }
+        bodyParts.push(horn);
+      }
+
+      // Kanat (pivot omuzda 0,0,0, dışa +X uzanır, arkaya -Z kıvrılır)
+      const makeWing = (dir) => {
+        const pos = [], norm = [], col = [], idx = [];
+        const span = 24;
+        const ribs = 6;
+        const stations = [
+          { x: 0, z0: 1.8, z1: -3.2, y: 0.4 },
+          { x: 6.5, z0: 2.8, z1: -6.5, y: 2.2 },
+          { x: 13.5, z0: 1.2, z1: -9.8, y: 3.1 },
+          { x: 19.5, z0: -1.4, z1: -11.5, y: 1.4 },
+          { x: span, z0: -4.8, z1: -10.5, y: -1.6 }
+        ];
+        let v = 0;
+        for (let i = 0; i < stations.length - 1; i++) {
+          const a = stations[i], b = stations[i+1];
+          const ax = a.x * dir, bx = b.x * dir;
+          const p0 = [ax, a.y, a.z0], p1 = [bx, b.y, b.z0];
+          const p2 = [bx, b.y - 0.5, b.z1], p3 = [ax, a.y - 0.5, a.z1];
+          const n = V3.norm(V3.cross(V3.sub(p1, p0), V3.sub(p3, p0)));
+          if (n[1] * dir < 0 && dir < 0) { n[0]*=-1; n[1]*=-1; n[2]*=-1; }
+          const cFront = [0.64, 0.19, 0.11];
+          const cBack = [0.36, 0.09, 0.08];
+          pos.push(...p0, ...p1, ...p2, ...p3);
+          norm.push(0,1,0, 0,1,0, 0,1,0, 0,1,0);
+          col.push(...cFront, ...cFront, ...cBack, ...cBack);
+          if (dir > 0) idx.push(v, v+1, v+2, v, v+2, v+3);
+          else idx.push(v, v+2, v+1, v, v+3, v+2);
+          v += 4;
+        }
+        // Kemik kirişler
+        for (let i = 0; i < stations.length - 1; i++) {
+          const a = stations[i], b = stations[i+1];
+          const bone = buildBox(V3.len([b.x-a.x, b.y-a.y, b.z0-a.z0]), 0.85, 0.95, [0.85, 0.72, 0.52]);
+          const mx = (a.x + b.x) * 0.5 * dir, my = (a.y + b.y) * 0.5, mz = (a.z0 + b.z0) * 0.5;
+          const baseV = pos.length / 3;
+          for (let k = 0; k < bone.pos.length; k += 3) {
+            pos.push(bone.pos[k] + mx, bone.pos[k+1] + my, bone.pos[k+2] + mz);
+            norm.push(bone.norm[k], bone.norm[k+1], bone.norm[k+2]);
+            col.push(bone.col[k], bone.col[k+1], bone.col[k+2]);
+          }
+          for (const id of bone.idx) idx.push(id + baseV);
+        }
+        return createMesh(pos, norm, col, idx);
+      };
+
+      return {
+        body: mergeParts(bodyParts),
+        wingL: makeWing(-1),
+        wingR: makeWing(1)
       };
     }
-    const rand = mulberry32(20271225);
 
-    // Prosedürel PBR Dokular
-    function createWoodTextures() {
-      const c = document.createElement("canvas");
-      c.width = 512; c.height = 512;
-      const ctx = c.getContext("2d");
-      const r = document.createElement("canvas");
-      r.width = 512; r.height = 512;
-      const rctx = r.getContext("2d");
-
-      const planks = 8;
-      const ph = c.height / planks;
-      for (let i = 0; i < planks; i++) {
-        const y = i * ph;
-        const tone = 34 + (rand() - 0.5) * 14;
-        ctx.fillStyle = `rgb(${tone * 1.35}, ${tone * 0.85}, ${tone * 0.58})`;
-        ctx.fillRect(0, y, c.width, ph);
-
-        const roughVal = Math.round(92 + rand() * 55);
-        rctx.fillStyle = `rgb(${roughVal},${roughVal},${roughVal})`;
-        rctx.fillRect(0, y, r.width, ph);
-
-        for (let s = 0; s < 26; s++) {
-          ctx.strokeStyle = `rgba(18, 10, 6, ${0.08 + rand() * 0.14})`;
-          ctx.lineWidth = 1 + rand() * 1.5;
-          ctx.beginPath();
-          const sy = y + rand() * ph;
-          ctx.moveTo(0, sy);
-          ctx.bezierCurveTo(170, sy + (rand() - 0.5) * 10, 340, sy + (rand() - 0.5) * 10, 512, sy);
-          ctx.stroke();
-        }
-        ctx.fillStyle = "rgba(8, 5, 3, 0.72)";
-        ctx.fillRect(0, y, c.width, 2);
-        rctx.fillStyle = "rgb(230,230,230)";
-        rctx.fillRect(0, y, r.width, 2);
-      }
-
-      const map = new THREE.CanvasTexture(c);
-      map.colorSpace = THREE.SRGBColorSpace;
-      map.wrapS = map.wrapT = THREE.RepeatWrapping;
-      map.repeat.set(5, 5);
-      map.anisotropy = 8;
-
-      const roughMap = new THREE.CanvasTexture(r);
-      roughMap.wrapS = roughMap.wrapT = THREE.RepeatWrapping;
-      roughMap.repeat.set(5, 5);
-      return { map, roughMap };
-    }
-
-    function createCandyCaneTexture() {
-      const c = document.createElement("canvas");
-      c.width = 128; c.height = 128;
-      const ctx = c.getContext("2d");
-      ctx.fillStyle = "#f7f4ee";
-      ctx.fillRect(0, 0, 128, 128);
-      ctx.fillStyle = "#c82828";
-      for (let i = -128; i < 256; i += 32) {
-        ctx.beginPath();
-        ctx.moveTo(i, 0);
-        ctx.lineTo(i + 16, 0);
-        ctx.lineTo(i + 16 + 128, 128);
-        ctx.lineTo(i + 128, 128);
-        ctx.closePath();
-        ctx.fill();
-      }
-      const tex = new THREE.CanvasTexture(c);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-      tex.repeat.set(1, 3);
-      return tex;
-    }
-
-    function createSnowSprite() {
-      const c = document.createElement("canvas");
-      c.width = 64; c.height = 64;
-      const ctx = c.getContext("2d");
-      const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
-      g.addColorStop(0, "rgba(255,255,255,1)");
-      g.addColorStop(0.45, "rgba(235,246,255,0.85)");
-      g.addColorStop(1, "rgba(255,255,255,0)");
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, 64, 64);
-      const t = new THREE.CanvasTexture(c);
-      t.colorSpace = THREE.SRGBColorSpace;
-      return t;
-    }
-
-    const wrap = document.getElementById("canvas-wrap");
-    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-
-    const renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      powerPreference: "high-performance"
-    });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    wrap.appendChild(renderer.domElement);
-
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0b101b);
-    scene.fog = new THREE.FogExp2(0x0c121e, 0.018);
-
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environmentIntensity = 0.55;
-
-    const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.15, 140);
-    const CAM_PRESETS = {
-      hero: { pos: [0, 3.6, 11.8], target: [0, 3.2, 0] },
-      closeup: { pos: [2.2, 3.1, 4.1], target: [0, 2.9, 0] },
-      top: { pos: [0.1, 12.8, 5.2], target: [0, 2.2, 0] },
-      hearth: { pos: [-7.4, 2.8, 8.2], target: [1.5, 2.2, -2.5] }
-    };
-    camera.position.set(...CAM_PRESETS.hero.pos);
-
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(...CAM_PRESETS.hero.target);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.06;
-    controls.minDistance = 2.8;
-    controls.maxDistance = 18.5;
-    controls.maxPolarAngle = Math.PI * 0.485;
-    controls.update();
-
-    let camGoalPos = null;
-    let camGoalTarget = null;
-
-    // Post-processing (Bloom)
-    const composer = new EffectComposer(renderer);
-    composer.addPass(new RenderPass(scene, camera));
-    const bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(window.innerWidth, window.innerHeight),
-      0.65,
-      0.55,
-      0.82
-    );
-    composer.addPass(bloomPass);
-
-    setProgress(0.2, "Salon mimarisi ve şömine kuruluyor...");
-
-    // =========================================================================
-    // 1. LÜKS YILBAŞI SALONU (Zemin, Duvarlar, Karlı Pencere, Şömine)
-    // =========================================================================
-    const wood = createWoodTextures();
-    const floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(34, 34),
-      new THREE.MeshStandardMaterial({
-        map: wood.map,
-        roughnessMap: wood.roughMap,
-        bumpMap: wood.roughMap,
-        bumpScale: 0.035,
-        roughness: 0.48,
-        metalness: 0.06
-      })
-    );
-    floor.rotation.x = -Math.PI / 2;
-    floor.receiveShadow = true;
-    scene.add(floor);
-
-    // Yuvarlak krem halı (ağacın altında)
-    const rug = new THREE.Mesh(
-      new THREE.CylinderGeometry(3.85, 3.9, 0.035, 64),
-      new THREE.MeshStandardMaterial({
-        color: 0x3b181c,
-        roughness: 0.92,
-        metalness: 0.0
-      })
-    );
-    rug.position.y = 0.018;
-    rug.receiveShadow = true;
-    scene.add(rug);
-
-    const wallMat = new THREE.MeshStandardMaterial({
-      color: 0x1a202c,
-      roughness: 0.86,
-      metalness: 0.02
-    });
-    const trimMat = new THREE.MeshStandardMaterial({
-      color: 0xd9c6a5,
-      roughness: 0.45,
-      metalness: 0.15
-    });
-
-    // Arka duvar & pencere açıklığı
-    const backWallLeft = new THREE.Mesh(new THREE.BoxGeometry(11.5, 11, 0.4), wallMat);
-    backWallLeft.position.set(-10.2, 5.5, -9.5);
-    backWallLeft.receiveShadow = true;
-    scene.add(backWallLeft);
-
-    const backWallRight = new THREE.Mesh(new THREE.BoxGeometry(11.5, 11, 0.4), wallMat);
-    backWallRight.position.set(10.2, 5.5, -9.5);
-    backWallRight.receiveShadow = true;
-    scene.add(backWallRight);
-
-    const backWallTop = new THREE.Mesh(new THREE.BoxGeometry(9.5, 3.2, 0.4), wallMat);
-    backWallTop.position.set(0, 9.4, -9.5);
-    scene.add(backWallTop);
-
-    const backWallBot = new THREE.Mesh(new THREE.BoxGeometry(9.5, 1.3, 0.4), wallMat);
-    backWallBot.position.set(0, 0.65, -9.5);
-    scene.add(backWallBot);
-
-    // Pencere camı + pervazlar
-    const glassPane = new THREE.Mesh(
-      new THREE.PlaneGeometry(9.2, 6.6),
-      new THREE.MeshPhysicalMaterial({
-        color: 0x9ec4e8,
-        transparent: true,
-        opacity: 0.22,
-        roughness: 0.06,
-        metalness: 0.05,
-        reflectivity: 0.9
-      })
-    );
-    glassPane.position.set(0, 4.6, -9.65);
-    scene.add(glassPane);
-
-    for (const x of [-4.6, -1.5, 1.5, 4.6]) {
-      const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.14, 6.6, 0.24), trimMat);
-      mullion.position.set(x, 4.6, -9.45);
-      scene.add(mullion);
-    }
-    for (const y of [2.5, 4.7, 6.9, 7.9]) {
-      const transom = new THREE.Mesh(new THREE.BoxGeometry(9.4, 0.14, 0.24), trimMat);
-      transom.position.set(0, y, -9.45);
-      scene.add(transom);
-    }
-
-    // Pencere dışı karlı gece tepeleri
-    const hillGeo = new THREE.PlaneGeometry(46, 18, 48, 16);
-    const hPos = hillGeo.attributes.position;
-    for (let i = 0; i < hPos.count; i++) {
-      const hx = hPos.getX(i);
-      const hy = hPos.getY(i);
-      const zElev = Math.sin(hx * 0.16) * 2.2 + Math.cos(hx * 0.31 + hy * 0.2) * 1.1 + Math.max(0, hy * 0.25);
-      hPos.setZ(i, zElev);
-    }
-    hillGeo.computeVertexNormals();
-    const snowHills = new THREE.Mesh(
-      hillGeo,
-      new THREE.MeshStandardMaterial({ color: 0x9eb8d6, roughness: 0.92, metalness: 0.0 })
-    );
-    snowHills.rotation.x = -Math.PI / 2;
-    snowHills.position.set(0, -1.2, -19.5);
-    scene.add(snowHills);
-
-    // Sol duvar & Şömine
-    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 11, 24), wallMat);
-    leftWall.position.set(-14, 5.5, 2.2);
-    scene.add(leftWall);
-
-    const hearthGroup = new THREE.Group();
-    hearthGroup.position.set(-10.8, 0, -4.8);
-    hearthGroup.rotation.y = Math.PI * 0.22;
-
-    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x3b3836, roughness: 0.85, metalness: 0.06 });
-    const hearthBase = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.25, 1.5), stoneMat);
-    hearthBase.position.y = 0.125;
-    hearthBase.receiveShadow = true;
-    hearthGroup.add(hearthBase);
-
-    const pillarL = new THREE.Mesh(new THREE.BoxGeometry(0.75, 2.6, 1.1), stoneMat);
-    pillarL.position.set(-1.45, 1.4, 0);
-    pillarL.castShadow = true;
-    hearthGroup.add(pillarL);
-
-    const pillarR = pillarL.clone();
-    pillarR.position.x = 1.45;
-    hearthGroup.add(pillarR);
-
-    const mantle = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.34, 1.45), trimMat);
-    mantle.position.set(0, 2.85, 0.08);
-    mantle.castShadow = true;
-    hearthGroup.add(mantle);
-
-    const emberMat = new THREE.MeshStandardMaterial({
-      color: 0xff6a1a,
-      emissive: 0xff5a12,
-      emissiveIntensity: 3.2,
-      roughness: 0.6
-    });
-    const logs = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 1.7, 10), emberMat);
-    logs.rotation.z = Math.PI / 2;
-    logs.position.set(0, 0.55, 0.05);
-    hearthGroup.add(logs);
-    scene.add(hearthGroup);
-
-    // =========================================================================
-    // 2. IŞIKLANDIRMA
-    // =========================================================================
-    const hemiLight = new THREE.HemisphereLight(0x88a8d8, 0x2b1d16, 0.55);
-    scene.add(hemiLight);
-
-    const moonLight = new THREE.DirectionalLight(0x9dc2ff, 1.45);
-    moonLight.position.set(4, 11, -16);
-    moonLight.castShadow = true;
-    moonLight.shadow.mapSize.set(1024, 1024);
-    moonLight.shadow.camera.near = 2;
-    moonLight.shadow.camera.far = 38;
-    moonLight.shadow.camera.left = -14;
-    moonLight.shadow.camera.right = 14;
-    moonLight.shadow.camera.top = 14;
-    moonLight.shadow.camera.bottom = -14;
-    moonLight.shadow.bias = -0.0005;
-    scene.add(moonLight);
-
-    const fireLight = new THREE.PointLight(0xff7728, 8.5, 19, 1.6);
-    fireLight.position.set(-10.2, 1.2, -4.4);
-    fireLight.castShadow = true;
-    scene.add(fireLight);
-
-    const treeWarmLight = new THREE.PointLight(0xffcf87, 3.5, 12, 1.8);
-    treeWarmLight.position.set(0, 3.4, 1.8);
-    scene.add(treeWarmLight);
-
-    setProgress(0.45, "Dolgun çam ağacı ve binlerce iğne yaprak üretiliyor...");
-
-    // =========================================================================
-    // 3. YILBAŞI AĞACI (Gövde, Dallar, Instanced İğne Yapraklar, Yıldız)
-    // =========================================================================
-    const treeGroup = new THREE.Group();
-    scene.add(treeGroup);
-
-    const trunk = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.22, 0.44, 1.5, 14),
-      new THREE.MeshStandardMaterial({ color: 0x3b2518, roughness: 0.92 })
-    );
-    trunk.position.y = 0.75;
-    trunk.castShadow = true;
-    trunk.receiveShadow = true;
-    treeGroup.add(trunk);
-
-    const TREE_HEIGHT = 6.9;
-    const BASE_Y = 1.05;
-    const needleCount = isMobile ? 4800 : 9600;
-
-    // İğne demeti geometrisi (3 çapraz yaprak düzlemi hissi veren ince kama)
-    const needleGeo = new THREE.ConeGeometry(0.11, 0.68, 4);
-    needleGeo.rotateX(Math.PI * 0.44);
-    const needleMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.64,
-      metalness: 0.04
-    });
-
-    const needles = new THREE.InstancedMesh(needleGeo, needleMat, needleCount);
-    needles.castShadow = true;
-    needles.receiveShadow = true;
-
-    const dummy = new THREE.Object3D();
-    const tmpColor = new THREE.Color();
-    const ornamentAnchors = [];
-    const ledAnchors = [];
-
-    for (let i = 0; i < needleCount; i++) {
-      const hRatio = Math.pow(rand(), 0.86); // alt kısımlar daha yoğun
-      const y = BASE_Y + hRatio * TREE_HEIGHT;
-      const maxRadius = (1 - hRatio * 0.92) * 2.55;
-      const tierWave = 0.82 + 0.22 * Math.sin(hRatio * Math.PI * 15);
-      const r = maxRadius * tierWave * (0.35 + 0.65 * Math.sqrt(rand()));
-      const theta = rand() * Math.PI * 2;
-
-      const x = Math.cos(theta) * r;
-      const z = Math.sin(theta) * r;
-
-      dummy.position.set(x, y, z);
-      // Dalların doğal aşağı eğimi
-      const droop = 0.35 + hRatio * 0.45 + (rand() - 0.5) * 0.25;
-      dummy.rotation.set(droop, -theta + Math.PI * 0.5 + (rand() - 0.5) * 0.5, (rand() - 0.5) * 0.3);
-      const scale = (0.65 + (1 - hRatio) * 0.85) * (0.7 + rand() * 0.65);
-      dummy.scale.set(scale, scale, scale * (0.85 + rand() * 0.4));
-      dummy.updateMatrix();
-      needles.setMatrixAt(i, dummy.matrix);
-
-      // Koyu çam, zümrüt ve uçlarda açık yeşil tonları
-      const tipFactor = clamp01(r / Math.max(0.1, maxRadius));
-      const hue = 0.35 + (rand() - 0.5) * 0.035;
-      const sat = 0.48 + tipFactor * 0.14;
-      const light = 0.11 + tipFactor * 0.14 + rand() * 0.04;
-      tmpColor.setHSL(hue, sat, light);
-      needles.setColorAt(i, tmpColor);
-
-      // Dış çepere yakın noktalardan süs ve LED adayları topla
-      if (tipFactor > 0.72 && hRatio > 0.08 && hRatio < 0.95) {
-        const normal = new THREE.Vector3(Math.cos(theta), -0.18, Math.sin(theta)).normalize();
-        if (rand() < 0.075) {
-          ornamentAnchors.push({ pos: new THREE.Vector3(x, y, z), normal, phase: rand() * Math.PI * 2 });
-        }
-        if (rand() < 0.18) {
-          ledAnchors.push({ pos: new THREE.Vector3(x * 1.03, y, z * 1.03), phase: rand() * Math.PI * 2 });
+    // --- Halka Geometri (Altın Uçuş Halkaları) ---
+    function buildRingMesh() {
+      const major = 28, minor = 10, R = 15, r = 1.25;
+      const pos = [], norm = [], col = [], idx = [];
+      for (let i = 0; i <= major; i++) {
+        const u = (i / major) * Math.PI * 2;
+        const cu = Math.cos(u), su = Math.sin(u);
+        for (let j = 0; j <= minor; j++) {
+          const v = (j / minor) * Math.PI * 2;
+          const cv = Math.cos(v), sv = Math.sin(v);
+          const rad = R + r * cv;
+          const x = rad * cu, y = rad * su, z = r * sv;
+          const n = V3.norm([cv * cu, cv * su, sv]);
+          pos.push(x, y, z);
+          norm.push(...n);
+          col.push(1.0, 0.80, 0.36);
         }
       }
-    }
-    needles.instanceMatrix.needsUpdate = true;
-    if (needles.instanceColor) needles.instanceColor.needsUpdate = true;
-    treeGroup.add(needles);
-
-    // Tepe Yıldızı
-    const starGroup = new THREE.Group();
-    starGroup.position.set(0, BASE_Y + TREE_HEIGHT + 0.48, 0);
-    const starShape = new THREE.Shape();
-    const pts = 5;
-    for (let i = 0; i < pts * 2; i++) {
-      const rad = i % 2 === 0 ? 0.68 : 0.28;
-      const ang = (i * Math.PI) / pts - Math.PI / 2;
-      const px = Math.cos(ang) * rad;
-      const py = Math.sin(ang) * rad;
-      if (i === 0) starShape.moveTo(px, py);
-      else starShape.lineTo(px, py);
-    }
-    starShape.closePath();
-    const starGeo = new THREE.ExtrudeGeometry(starShape, {
-      depth: 0.18,
-      bevelEnabled: true,
-      bevelThickness: 0.06,
-      bevelSize: 0.05,
-      bevelSegments: 2
-    });
-    starGeo.center();
-    const starMat = new THREE.MeshStandardMaterial({
-      color: 0xffe08a,
-      emissive: 0xffb838,
-      emissiveIntensity: 1.9,
-      metalness: 0.92,
-      roughness: 0.16
-    });
-    const starMesh = new THREE.Mesh(starGeo, starMat);
-    starMesh.castShadow = true;
-    starGroup.add(starMesh);
-    treeGroup.add(starGroup);
-
-    setProgress(0.7, "Cam, metal süsler ve yılbaşı şekerleri yerleştiriliyor...");
-
-    // =========================================================================
-    // 4. SÜSLER VE DEKORASYON (InstancedMesh)
-    // =========================================================================
-    const PALETTES = {
-      classic: [0xd92626, 0xf2c14e, 0xd8dde6, 0x2658a8],
-      frost:   [0x76c7ff, 0xe8f4ff, 0x9cb3d9, 0x3b82f6],
-      emerald: [0x15805d, 0xf5cf6b, 0xb91c1c, 0xf3ead8]
-    };
-
-    const metalBaubleGeo = new THREE.SphereGeometry(0.145, 22, 18);
-    const metalBaubleMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      metalness: 0.88,
-      roughness: 0.18
-    });
-    const metalCount = Math.min(260, Math.floor(ornamentAnchors.length * 0.65));
-    const metalBaubles = new THREE.InstancedMesh(metalBaubleGeo, metalBaubleMat, metalCount);
-    metalBaubles.castShadow = true;
-    treeGroup.add(metalBaubles);
-
-    const glassBaubleGeo = new THREE.SphereGeometry(0.135, 18, 16);
-    const glassBaubleMat = new THREE.MeshPhysicalMaterial({
-      color: 0xfff5e4,
-      roughness: 0.08,
-      metalness: 0.05,
-      transmission: 0.55,
-      thickness: 0.35,
-      ior: 1.5
-    });
-    const glassCount = Math.min(110, Math.max(24, ornamentAnchors.length - metalCount));
-    const glassBaubles = new THREE.InstancedMesh(glassBaubleGeo, glassBaubleMat, glassCount);
-    treeGroup.add(glassBaubles);
-
-    const ornamentData = [];
-    for (let i = 0; i < metalCount; i++) {
-      const a = ornamentAnchors[i % ornamentAnchors.length];
-      ornamentData.push({
-        basePos: a.pos.clone().addScaledVector(a.normal, 0.08),
-        phase: a.phase,
-        scale: 0.72 + rand() * 0.65,
-        isGlass: false,
-        index: i
-      });
-    }
-    for (let i = 0; i < glassCount; i++) {
-      const a = ornamentAnchors[(i * 3 + 1) % ornamentAnchors.length];
-      ornamentData.push({
-        basePos: a.pos.clone().addScaledVector(a.normal, 0.1),
-        phase: a.phase + 1.1,
-        scale: 0.75 + rand() * 0.55,
-        isGlass: true,
-        index: i
-      });
-    }
-
-    function applyPalette(name) {
-      const colors = PALETTES[name] || PALETTES.classic;
-      for (const item of ornamentData) {
-        const cHex = colors[item.index % colors.length];
-        tmpColor.setHex(cHex);
-        if (item.isGlass) glassBaubles.setColorAt(item.index, tmpColor);
-        else metalBaubles.setColorAt(item.index, tmpColor);
+      for (let i = 0; i < major; i++) {
+        for (let j = 0; j < minor; j++) {
+          const a = i * (minor + 1) + j;
+          const b = a + minor + 1;
+          idx.push(a, b, a+1, a+1, b, b+1);
+        }
       }
-      if (metalBaubles.instanceColor) metalBaubles.instanceColor.needsUpdate = true;
-      if (glassBaubles.instanceColor) glassBaubles.instanceColor.needsUpdate = true;
+      return createMesh(pos, norm, col, idx);
     }
-    applyPalette("classic");
-
-    // Yılbaşı Şekerleri (Candy Canes)
-    const caneCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, -0.22, 0),
-      new THREE.Vector3(0, 0.16, 0),
-      new THREE.Vector3(0.06, 0.28, 0),
-      new THREE.Vector3(0.16, 0.24, 0)
-    ]);
-    const caneGeo = new THREE.TubeGeometry(caneCurve, 14, 0.042, 8, false);
-    const caneMat = new THREE.MeshStandardMaterial({
-      map: createCandyCaneTexture(),
-      roughness: 0.28,
-      metalness: 0.05
-    });
-    const caneCount = 38;
-    const canes = new THREE.InstancedMesh(caneGeo, caneMat, caneCount);
-    for (let i = 0; i < caneCount; i++) {
-      const a = ornamentAnchors[(i * 7 + 2) % ornamentAnchors.length];
-      dummy.position.copy(a.pos).addScaledVector(a.normal, 0.14);
-      dummy.rotation.set(0.15, rand() * Math.PI * 2, (rand() - 0.5) * 0.45);
-      dummy.scale.setScalar(0.85 + rand() * 0.35);
-      dummy.updateMatrix();
-      canes.setMatrixAt(i, dummy.matrix);
-    }
-    canes.instanceMatrix.needsUpdate = true;
-    treeGroup.add(canes);
 
     // =========================================================================
-    // 5. LED IŞIK ZİNCİRLERİ (InstancedMesh + Yumuşak Yanıp Sönme)
+    // 2. SHADER PROGRAMLARI (Atmosfer, Boğaz Suyu, Şehir/Arazı, Ejderha, Alev)
     // =========================================================================
-    const ledCount = Math.min(isMobile ? 650 : 1400, ledAnchors.length);
-    const ledGeo = new THREE.SphereGeometry(0.042, 8, 8);
-    const ledMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    const leds = new THREE.InstancedMesh(ledGeo, ledMat, ledCount);
+    const skyProg = createProgram(
+      `#version 300 es
+      layout(location=0) in vec2 aPos;
+      out vec2 vUv;
+      void main() {
+        vUv = aPos * 0.5 + 0.5;
+        gl_Position = vec4(aPos, 0.9999, 1.0);
+      }`,
+      `#version 300 es
+      precision highp float;
+      in vec2 vUv;
+      out vec4 fragColor;
+      uniform mat4 uInvVP;
+      uniform vec3 uCamPos;
+      uniform vec3 uSunDir;
+      uniform float uTime;
+      uniform float uNight;
 
-    const LED_COLORS = [0xffdfa0, 0xff4b3e, 0x56a8ff, 0x45e08a, 0xffbe42];
-    const ledMeta = [];
-    for (let i = 0; i < ledCount; i++) {
-      const a = ledAnchors[i];
-      const baseColor = new THREE.Color(LED_COLORS[i % LED_COLORS.length]);
-      ledMeta.push({ pos: a.pos.clone(), phase: a.phase, baseColor });
-      dummy.position.copy(a.pos);
-      dummy.rotation.set(0, 0, 0);
-      dummy.scale.setScalar(1);
-      dummy.updateMatrix();
-      leds.setMatrixAt(i, dummy.matrix);
-      leds.setColorAt(i, baseColor);
-    }
-    leds.instanceMatrix.needsUpdate = true;
-    if (leds.instanceColor) leds.instanceColor.needsUpdate = true;
-    treeGroup.add(leds);
+      float hash(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+      }
+      float noise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
+          mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+          u.y
+        );
+      }
+      float fbm(vec2 p) {
+        float v = 0.0, a = 0.5;
+        for (int i = 0; i < 5; i++) {
+          v += a * noise(p);
+          p = p * 2.04 + vec2(17.3, 9.1);
+          a *= 0.5;
+        }
+        return v;
+      }
 
-    // =========================================================================
-    // 6. HEDİYE KUTULARI
-    // =========================================================================
-    const giftColors = [0xb91c1c, 0xd4a23a, 0x14532d, 0x1e3a8a];
-    const ribbonMat = new THREE.MeshStandardMaterial({ color: 0xf7d57e, metalness: 0.85, roughness: 0.25 });
+      void main() {
+        vec4 clip = vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
+        vec4 world = uInvVP * clip;
+        vec3 dir = normalize(world.xyz / world.w - uCamPos);
 
-    const giftSpecs = [
-      [1.15, 0.72, 1.05, -1.65, 0.38, 1.35, 0.25],
-      [0.85, 0.85, 0.85, -0.65, 0.44, 2.05, -0.4],
-      [1.3, 0.56, 1.1, 1.55, 0.3, 1.48, -0.35],
-      [0.72, 0.62, 0.72, 2.15, 0.33, 0.35, 0.6],
-      [0.92, 0.48, 0.88, 0.35, 0.26, -2.15, 0.15],
-      [0.64, 0.52, 0.64, -2.25, 0.28, -0.45, -0.7],
-      [0.58, 0.42, 0.58, 1.12, 0.23, 2.28, 0.85],
-      [0.52, 0.45, 0.52, -1.18, 0.99, 1.32, 0.1]
-    ];
+        float sunAmt = max(dot(dir, normalize(uSunDir)), 0.0);
+        float elev = clamp(dir.y, -0.2, 1.0);
 
-    giftSpecs.forEach(([w, h, d, x, y, z, ry], idx) => {
-      const g = new THREE.Group();
-      const box = new THREE.Mesh(
-        new THREE.BoxGeometry(w, h, d),
-        new THREE.MeshStandardMaterial({
-          color: giftColors[idx % giftColors.length],
-          roughness: 0.36,
-          metalness: 0.18
-        })
-      );
-      box.castShadow = true;
-      box.receiveShadow = true;
-      g.add(box);
+        vec3 dayZenith = vec3(0.08, 0.24, 0.55);
+        vec3 dayHorizon = vec3(0.95, 0.62, 0.36);
+        vec3 nightZenith = vec3(0.015, 0.03, 0.08);
+        vec3 nightHorizon = vec3(0.08, 0.14, 0.26);
 
-      const r1 = new THREE.Mesh(new THREE.BoxGeometry(w * 1.02, h * 1.02, d * 0.16), ribbonMat);
-      const r2 = new THREE.Mesh(new THREE.BoxGeometry(w * 0.16, h * 1.02, d * 1.02), ribbonMat);
-      g.add(r1, r2);
+        vec3 zenith = mix(dayZenith, nightZenith, uNight);
+        vec3 horizon = mix(dayHorizon, nightHorizon, uNight);
+        vec3 sky = mix(horizon, zenith, pow(max(elev, 0.0), 0.55));
 
-      g.position.set(x, y, z);
-      g.rotation.y = ry;
-      scene.add(g);
-    });
+        // Güneş diski & saçılım
+        sky += vec3(1.0, 0.62, 0.26) * pow(sunAmt, 8.0) * (0.55 * (1.0 - uNight * 0.85));
+        sky += vec3(1.0, 0.92, 0.72) * smoothstep(0.9985, 0.9997, dot(dir, normalize(uSunDir))) * (1.0 - uNight);
 
-    // =========================================================================
-    // 7. KAR YAĞIŞI (Pencere Dışı + Salon İçinde Hafif Işıltı)
-    // =========================================================================
-    const snowCount = isMobile ? 900 : 2200;
-    const snowPositions = new Float32Array(snowCount * 3);
-    const snowSpeeds = new Float32Array(snowCount);
-    for (let i = 0; i < snowCount; i++) {
-      snowPositions[i * 3]     = (rand() - 0.5) * 28;
-      snowPositions[i * 3 + 1] = rand() * 14;
-      snowPositions[i * 3 + 2] = -10.5 - rand() * 13;
-      snowSpeeds[i] = 0.8 + rand() * 1.6;
-    }
-    const snowGeo = new THREE.BufferGeometry();
-    snowGeo.setAttribute("position", new THREE.BufferAttribute(snowPositions, 3));
-    const snowPoints = new THREE.Points(
-      snowGeo,
-      new THREE.PointsMaterial({
-        map: createSnowSprite(),
-        size: 0.22,
-        transparent: true,
-        opacity: 0.85,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending
-      })
+        // Yıldızlar (gece)
+        if (uNight > 0.15 && dir.y > 0.02) {
+          vec2 sUv = dir.xz / (dir.y + 0.35) * 140.0;
+          float star = smoothstep(0.993, 1.0, hash(floor(sUv)));
+          sky += vec3(0.85, 0.92, 1.0) * star * uNight * smoothstep(0.02, 0.35, dir.y);
+        }
+
+        // Hacimsel / katmanlı bulut tabakası
+        if (dir.y > 0.01) {
+          vec2 cUv = dir.xz / (dir.y + 0.16) * 1.15 + vec2(uTime * 0.012, -uTime * 0.006);
+          float n = fbm(cUv);
+          float cloudMask = smoothstep(0.48, 0.78, n) * smoothstep(0.01, 0.22, dir.y) * (1.0 - smoothstep(0.65, 1.0, dir.y));
+          vec3 cloudLit = mix(vec3(1.0, 0.72, 0.48), vec3(0.22, 0.28, 0.44), uNight);
+          vec3 cloudDark = mix(vec3(0.32, 0.22, 0.30), vec3(0.05, 0.08, 0.16), uNight);
+          vec3 cloudCol = mix(cloudDark, cloudLit, clamp(n * 1.2 + sunAmt * 0.45, 0.0, 1.0));
+          sky = mix(sky, cloudCol, cloudMask * 0.76);
+        }
+
+        // Ton eşleme
+        sky = sky / (1.0 + sky);
+        fragColor = vec4(pow(sky, vec3(1.0 / 2.2)), 1.0);
+      }`
     );
-    scene.add(snowPoints);
 
-    setProgress(1, "Hazır.");
-    setTimeout(() => loaderEl.classList.add("done"), 320);
+    const waterProg = createProgram(
+      `#version 300 es
+      layout(location=0) in vec3 aPos;
+      out vec3 vWorldPos;
+      uniform mat4 uVP;
+      void main() {
+        vWorldPos = aPos;
+        gl_Position = uVP * vec4(aPos, 1.0);
+      }`,
+      `#version 300 es
+      precision highp float;
+      in vec3 vWorldPos;
+      out vec4 fragColor;
+      uniform mat4 uInvVP;
+      uniform vec3 uCamPos;
+      uniform vec3 uSunDir;
+      uniform float uTime;
+      uniform float uNight;
+      uniform vec3 uFirePos;
+      uniform float uFireIntensity;
+
+      float wave(vec2 p, float t) {
+        float w = 0.0;
+        w += sin(p.x * 0.09 + p.y * 0.05 + t * 1.5) * 0.45;
+        w += sin(p.x * 0.19 - p.y * 0.14 - t * 2.1) * 0.24;
+        w += cos(p.x * 0.42 + p.y * 0.33 + t * 2.9) * 0.11;
+        w += sin(p.x * 0.95 - p.y * 0.78 - t * 3.8) * 0.05;
+        return w;
+      }
+
+      void main() {
+        vec3 V = normalize(uCamPos - vWorldPos);
+        float eps = 0.45;
+        vec2 p = vWorldPos.xz;
+        float hC = wave(p, uTime);
+        float hX = wave(p + vec2(eps, 0.0), uTime);
+        float hZ = wave(p + vec2(0.0, eps), uTime);
+        vec3 N = normalize(vec3(hC - hX, eps * 1.8, hC - hZ));
+
+        vec3 L = normalize(uSunDir);
+        vec3 R = reflect(-V, N);
+        float fresnel = pow(1.0 - max(dot(N, V), 0.0), 4.2);
+
+        vec3 deepCol = mix(vec3(0.02, 0.13, 0.22), vec3(0.008, 0.025, 0.055), uNight);
+        vec3 reflCol = mix(vec3(0.88, 0.56, 0.36), vec3(0.06, 0.12, 0.24), uNight);
+        reflCol = mix(reflCol, vec3(0.14, 0.35, 0.62), clamp(R.y * 1.3, 0.0, 1.0) * (1.0 - uNight * 0.7));
+
+        vec3 col = mix(deepCol, reflCol, clamp(fresnel * 0.88 + 0.08, 0.0, 1.0));
+
+        // Güneş / Ay parıltısı (specular sparkle)
+        vec3 H = normalize(L + V);
+        float spec = pow(max(dot(N, H), 0.0), 220.0);
+        vec3 sunSpecCol = mix(vec3(1.0, 0.78, 0.46), vec3(0.55, 0.74, 1.0), uNight);
+        col += sunSpecCol * spec * (2.6 - uNight * 1.4);
+
+        // Ejderha alevinin suya yansıması
+        vec3 toFire = uFirePos - vWorldPos;
+        float distFire = length(toFire);
+        float fireGlow = uFireIntensity * 1400.0 / (1.0 + distFire * distFire * 0.015);
+        col += vec3(1.0, 0.38, 0.08) * fireGlow * (0.35 + 0.65 * max(N.y, 0.0));
+
+        // Mesafe sisi
+        float dist = length(uCamPos - vWorldPos);
+        float fog = 1.0 - exp(-pow(dist * 0.00082, 2.0));
+        vec3 fogCol = mix(vec3(0.76, 0.50, 0.36), vec3(0.04, 0.07, 0.14), uNight);
+        col = mix(col, fogCol, clamp(fog, 0.0, 1.0));
+
+        col = col / (1.0 + col);
+        fragColor = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);
+      }`
+    );
+
+    const meshProg = createProgram(
+      `#version 300 es
+      layout(location=0) in vec3 aPos;
+      layout(location=1) in vec3 aNorm;
+      layout(location=2) in vec3 aCol;
+      out vec3 vWorldPos;
+      out vec3 vNorm;
+      out vec3 vCol;
+      uniform mat4 uVP;
+      uniform mat4 uModel;
+      void main() {
+        vec4 wp = uModel * vec4(aPos, 1.0);
+        vWorldPos = wp.xyz;
+        vNorm = mat3(uModel) * aNorm;
+        vCol = aCol;
+        gl_Position = uVP * wp;
+      }`,
+      `#version 300 es
+      precision highp float;
+      in vec3 vWorldPos;
+      in vec3 vNorm;
+      in vec3 vCol;
+      out vec4 fragColor;
+      uniform vec3 uCamPos;
+      uniform vec3 uSunDir;
+      uniform float uNight;
+      uniform float uEmissive;
+      uniform float uCityLights;
+      uniform vec3 uFirePos;
+      uniform float uFireIntensity;
+
+      float hash3(vec3 p) {
+        p = fract(p * 0.3183099 + 0.1);
+        p *= 17.0;
+        return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+      }
+
+      void main() {
+        vec3 N = normalize(vNorm);
+        vec3 L = normalize(uSunDir);
+        vec3 V = normalize(uCamPos - vWorldPos);
+
+        float diff = max(dot(N, L), 0.0);
+        vec3 hemi = mix(vec3(0.26, 0.24, 0.30), vec3(0.05, 0.07, 0.13), uNight);
+        vec3 sunCol = mix(vec3(1.0, 0.76, 0.52), vec3(0.35, 0.48, 0.75), uNight);
+
+        vec3 H = normalize(L + V);
+        float spec = pow(max(dot(N, H), 0.0), 48.0) * (1.0 - uNight * 0.6);
+
+        vec3 col = vCol * (hemi + sunCol * diff * 1.15) + sunCol * spec * 0.22;
+
+        // Gece şehir ışıkları (pencere pırıltıları)
+        if (uCityLights > 0.01 && abs(N.y) < 0.35 && vWorldPos.y > 4.0) {
+          float win = step(0.76, hash3(floor(vWorldPos * 0.35)));
+          vec3 winCol = mix(vec3(1.0, 0.76, 0.36), vec3(1.0, 0.92, 0.72), hash3(floor(vWorldPos * 0.13)));
+          col += winCol * win * uCityLights * 1.15;
+        }
+
+        // Ejderha ateşi aydınlatması
+        vec3 toFire = uFirePos - vWorldPos;
+        float d2 = dot(toFire, toFire);
+        float fireLight = uFireIntensity * 2200.0 / (1.0 + d2 * 0.018);
+        col += vCol * vec3(1.0, 0.42, 0.10) * fireLight * max(diff, 0.25);
+
+        // Emissive (altın halkalar)
+        col += vCol * uEmissive * 1.5;
+
+        // Rim / kenar ışığı (ejderha ağırlığı ve silüet okunabilirliği)
+        float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+        col += mix(vec3(1.0, 0.66, 0.34), vec3(0.35, 0.6, 1.0), uNight) * rim * 0.22;
+
+        float dist = length(uCamPos - vWorldPos);
+        float fog = 1.0 - exp(-pow(dist * 0.00082, 2.0));
+        vec3 fogCol = mix(vec3(0.76, 0.50, 0.36), vec3(0.04, 0.07, 0.14), uNight);
+        col = mix(col, fogCol, clamp(fog, 0.0, 1.0));
+
+        col = col / (1.0 + col);
+        fragColor = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);
+      }`
+    );
+
+    // --- Su Yüzeyi Mesh ---
+    const waterMesh = (() => {
+      const s = 1800;
+      const pos = [-s,0,-s, s,0,-s, s,0,s, -s,0,s];
+      const norm = [0,1,0, 0,1,0, 0,1,0, 0,1,0];
+      const col = [0,0,0, 0,0,0, 0,0,0, 0,0,0];
+      const idx = [0,2,1, 0,3,2];
+      return createMesh(pos, norm, col, idx);
+    })();
+
+    const quadMesh = (() => {
+      const vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, 1,1, -1,-1, 1,1, -1,1]), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      gl.bindVertexArray(null);
+      return { vao, count: 6 };
+    })();
+
+    const terrainMesh = buildTerrainMesh();
+    const { mesh: cityMesh, landmarks } = buildLandmarks();
+    const dragonMeshes = buildDragonMeshes();
+    const ringMesh = buildRingMesh();
+
+    // --- Altın Halkalar (Boğaz hattı boyunca) ---
+    const rings = [];
+    for (let i = 0; i < 12; i++) {
+      const z = lerp(520, -920, i / 11);
+      const cx = bosphorusCenterX(z);
+      const x = cx + Math.sin(i * 1.3) * 34;
+      const y = 78 + Math.cos(i * 0.9) * 26;
+      rings.push({ x, y, z, collected: false, phase: i * 0.7 });
+    }
+
+    // --- Alev Parçacıkları (Ejderha Nefesi) ---
+    const fireParticles = [];
+    const fireSphere = (() => {
+      const b = buildBox(2.2, 2.2, 2.2, [1.0, 0.55, 0.14]);
+      return createMesh(b.pos, b.norm, b.col, b.idx);
+    })();
 
     // =========================================================================
-    // 8. ARAYÜZ ETKİLEŞİMLERİ
+    // 3. PROSEDÜREL SES MOTORU (Kanat Çırpışı, Rüzgar, Alev, Halka Tınısı)
+    // =========================================================================
+    const audio = (() => {
+      let ctx = null, enabled = true, windGain = null, windFilter = null;
+      function init() {
+        if (ctx) return;
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        ctx = new AC();
+        // Rüzgar gürültüsü
+        const bufSize = ctx.sampleRate * 2;
+        const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+        const src = ctx.createBufferSource();
+        src.buffer = buf; src.loop = true;
+        windFilter = ctx.createBiquadFilter();
+        windFilter.type = "bandpass"; windFilter.frequency.value = 340; windFilter.Q.value = 0.8;
+        windGain = ctx.createGain(); windGain.gain.value = 0.0;
+        src.connect(windFilter); windFilter.connect(windGain); windGain.connect(ctx.destination);
+        src.start();
+      }
+      function flap(strength = 1.0) {
+        if (!enabled || !ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(115 * strength, now);
+        osc.frequency.exponentialRampToValueAtTime(34, now + 0.34);
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.24 * strength, now + 0.04);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+        osc.connect(g); g.connect(ctx.destination);
+        osc.start(now); osc.stop(now + 0.4);
+      }
+      function ringChime() {
+        if (!enabled || !ctx) return;
+        const now = ctx.currentTime;
+        [523.25, 783.99, 1046.5].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(freq, now + idx * 0.06);
+          g.gain.setValueAtTime(0.001, now + idx * 0.06);
+          g.gain.linearRampToValueAtTime(0.11, now + idx * 0.06 + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0008, now + idx * 0.06 + 0.65);
+          osc.connect(g); g.connect(ctx.destination);
+          osc.start(now + idx * 0.06); osc.stop(now + idx * 0.06 + 0.7);
+        });
+      }
+      function updateWind(speedNorm) {
+        if (!ctx || !windGain || !windFilter) return;
+        const targetG = enabled ? clamp(speedNorm * 0.14, 0.01, 0.18) : 0.0;
+        windGain.gain.setTargetAtTime(targetG, ctx.currentTime, 0.08);
+        windFilter.frequency.setTargetAtTime(220 + speedNorm * 680, ctx.currentTime, 0.08);
+      }
+      return {
+        init, flap, ringChime, updateWind,
+        toggle() { enabled = !enabled; if (!enabled && windGain && ctx) windGain.gain.setTargetAtTime(0, ctx.currentTime, 0.05); return enabled; }
+      };
+    })();
+
+    // =========================================================================
+    // 4. UÇUŞ FİZİĞİ VE KONTROLLER
     // =========================================================================
     const state = {
-      lights: true,
-      snow: true,
-      autoRotate: false,
-      colorShift: true,
-      palette: "classic"
+      started: false,
+      pos: [bosphorusCenterX(540), 115, 540],
+      vel: [0, 0, -48],
+      yaw: 0,
+      pitch: 0.02,
+      roll: 0,
+      energy: 100,
+      flapPhase: 0,
+      flapImpulse: 0,
+      fireCooldown: 0,
+      fireIntensity: 0,
+      ringsCollected: 0,
+      camMode: 0, // 0: Takip, 1: Kokpit/Sırt, 2: Sinematik
+      timePreset: 0, // 0: Gün Batımı, 1: Alacakaranlık, 2: Gece
+      mouseLook: [0, 0],
+      shake: 0
     };
 
-    const panel = document.getElementById("controls");
-    document.getElementById("panel-toggle").addEventListener("click", () => {
-      panel.classList.toggle("collapsed");
-    });
-
-    const btnLights = document.getElementById("btn-lights");
-    btnLights.addEventListener("click", () => {
-      state.lights = !state.lights;
-      leds.visible = state.lights;
-      starMat.emissiveIntensity = state.lights ? 1.9 : 0.15;
-      treeWarmLight.intensity = state.lights ? 3.5 : 0.2;
-      btnLights.classList.toggle("active", state.lights);
-      btnLights.textContent = `LED Işıklar: ${state.lights ? "Açık" : "Kapalı"}`;
-    });
-
-    const btnSnow = document.getElementById("btn-snow");
-    btnSnow.addEventListener("click", () => {
-      state.snow = !state.snow;
-      snowPoints.visible = state.snow;
-      btnSnow.classList.toggle("active", state.snow);
-      btnSnow.textContent = `Kar Yağışı: ${state.snow ? "Açık" : "Kapalı"}`;
-    });
-
-    const btnAuto = document.getElementById("btn-auto");
-    btnAuto.addEventListener("click", () => {
-      state.autoRotate = !state.autoRotate;
-      controls.autoRotate = state.autoRotate;
-      controls.autoRotateSpeed = 0.85;
-      btnAuto.classList.toggle("active", state.autoRotate);
-      btnAuto.textContent = `Oto Dönüş: ${state.autoRotate ? "Açık" : "Kapalı"}`;
-    });
-
-    document.getElementById("btn-cinema").addEventListener("click", () => {
-      document.body.classList.add("cinema");
-      controls.autoRotate = true;
-      controls.autoRotateSpeed = 0.45;
-    });
-    document.getElementById("exit-cinema").addEventListener("click", () => {
-      document.body.classList.remove("cinema");
-      controls.autoRotate = state.autoRotate;
-      controls.autoRotateSpeed = 0.85;
-    });
-
-    document.querySelectorAll("[data-palette]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll("[data-palette]").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        state.palette = btn.dataset.palette;
-        applyPalette(state.palette);
-      });
-    });
-
-    const MOODS = {
-      fireplace: { bg: 0x0b101b, fog: 0x0c121e, fire: 8.5, moon: 1.45, env: 0.55 },
-      candle:    { bg: 0x120c09, fog: 0x160e0a, fire: 11.5, moon: 0.55, env: 0.42 },
-      midnight:  { bg: 0x050914, fog: 0x060c1a, fire: 3.2, moon: 2.35, env: 0.72 }
-    };
-    document.querySelectorAll("[data-mood]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll("[data-mood]").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        const m = MOODS[btn.dataset.mood];
-        scene.background.setHex(m.bg);
-        scene.fog.color.setHex(m.fog);
-        fireLight.intensity = m.fire;
-        moonLight.intensity = m.moon;
-        scene.environmentIntensity = m.env;
-      });
-    });
-
-    document.querySelectorAll("[data-cam]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const p = CAM_PRESETS[btn.dataset.cam];
-        if (!p) return;
-        camGoalPos = new THREE.Vector3(...p.pos);
-        camGoalTarget = new THREE.Vector3(...p.target);
-      });
-    });
-
-    const bloomSlider = document.getElementById("bloom-slider");
-    const bloomVal = document.getElementById("bloom-val");
-    bloomSlider.addEventListener("input", () => {
-      const v = parseFloat(bloomSlider.value);
-      bloomPass.strength = v;
-      bloomVal.textContent = v.toFixed(2);
-    });
-
-    renderer.domElement.addEventListener("dblclick", () => {
-      camGoalPos = new THREE.Vector3(...CAM_PRESETS.hero.pos);
-      camGoalTarget = new THREE.Vector3(...CAM_PRESETS.hero.target);
-    });
-
-    // =========================================================================
-    // 9. ANİMASYON DÖNGÜSÜ
-    // =========================================================================
-    const clock = new THREE.Clock();
-    const colorShiftTmp = new THREE.Color();
-
-    function clamp01(x) { return Math.max(0, Math.min(1, x)); }
-
-    function animate() {
-      requestAnimationFrame(animate);
-      const dt = Math.min(clock.getDelta(), 0.05);
-      const t = clock.elapsedTime;
-
-      // Kamera preset geçişi
-      if (camGoalPos && camGoalTarget) {
-        camera.position.lerp(camGoalPos, 1 - Math.exp(-dt * 4.5));
-        controls.target.lerp(camGoalTarget, 1 - Math.exp(-dt * 4.5));
-        if (camera.position.distanceTo(camGoalPos) < 0.05) {
-          camGoalPos = null;
-          camGoalTarget = null;
-        }
+    const keys = new Set();
+    window.addEventListener("keydown", (e) => {
+      keys.add(e.code);
+      if (!state.started) return;
+      if (e.code === "Space") {
+        e.preventDefault();
+        triggerFlap(1.25);
+      } else if (e.code === "KeyC") {
+        state.camMode = (state.camMode + 1) % 3;
+        const names = ["Kamera: Takip", "Kamera: Sırt", "Kamera: Sinematik"];
+        document.getElementById("btn-cam").textContent = names[state.camMode];
+      } else if (e.code === "KeyT") {
+        cycleTime();
+      } else if (e.code === "KeyR") {
+        resetFlight();
       }
+    });
+    window.addEventListener("keyup", (e) => keys.delete(e.code));
 
-      // Şömine titremesi
-      fireLight.intensity = (fireLight.userData.base ?? fireLight.intensity) + Math.sin(t * 13.7) * 0.65 + Math.cos(t * 23.1) * 0.35;
-      emberMat.emissiveIntensity = 2.8 + Math.sin(t * 8.4) * 0.7;
+    window.addEventListener("mousemove", (e) => {
+      const nx = (e.clientX / window.innerWidth) * 2 - 1;
+      const ny = (e.clientY / window.innerHeight) * 2 - 1;
+      state.mouseLook = [nx, ny];
+    });
 
-      // Tepe yıldızı
-      starGroup.rotation.y = Math.sin(t * 0.55) * 0.35;
-      starMat.emissiveIntensity = state.lights ? 1.75 + Math.sin(t * 2.6) * 0.45 : 0.12;
-
-      // Süslerin hafif sallanması
-      for (let i = 0; i < ornamentData.length; i++) {
-        const item = ornamentData[i];
-        const swayX = Math.sin(t * 1.4 + item.phase) * 0.025;
-        const swayZ = Math.cos(t * 1.15 + item.phase) * 0.025;
-        dummy.position.set(item.basePos.x + swayX, item.basePos.y, item.basePos.z + swayZ);
-        dummy.rotation.set(swayX * 2.2, item.phase, swayZ * 2.2);
-        dummy.scale.setScalar(item.scale);
-        dummy.updateMatrix();
-        if (item.isGlass) glassBaubles.setMatrixAt(item.index, dummy.matrix);
-        else metalBaubles.setMatrixAt(item.index, dummy.matrix);
-      }
-      metalBaubles.instanceMatrix.needsUpdate = true;
-      glassBaubles.instanceMatrix.needsUpdate = true;
-
-      // LED yanıp sönme ve renk kayması
-      if (state.lights) {
-        const shiftCycle = Math.floor(t / 9) % LED_COLORS.length;
-        for (let i = 0; i < ledMeta.length; i++) {
-          const m = ledMeta[i];
-          const pulse = 0.45 + 0.55 * Math.pow(0.5 + 0.5 * Math.sin(t * 2.8 + m.phase), 2.2);
-          dummy.position.copy(m.pos);
-          dummy.rotation.set(0, 0, 0);
-          dummy.scale.setScalar(0.65 + pulse * 0.55);
-          dummy.updateMatrix();
-          leds.setMatrixAt(i, dummy.matrix);
-
-          if (i % 17 === 0) {
-            colorShiftTmp.setHex(LED_COLORS[(i + shiftCycle) % LED_COLORS.length]);
-            colorShiftTmp.multiplyScalar(0.6 + pulse * 1.4);
-          } else {
-            colorShiftTmp.copy(m.baseColor).multiplyScalar(0.55 + pulse * 1.35);
-          }
-          leds.setColorAt(i, colorShiftTmp);
-        }
-        leds.instanceMatrix.needsUpdate = true;
-        if (leds.instanceColor) leds.instanceColor.needsUpdate = true;
-      }
-
-      // Kar yağışı
-      if (state.snow) {
-        const pos = snowGeo.attributes.position;
-        for (let i = 0; i < snowCount; i++) {
-          let y = pos.getY(i) - snowSpeeds[i] * dt;
-          let x = pos.getX(i) + Math.sin(t * 0.8 + i) * 0.35 * dt;
-          if (y < -1.2) {
-            y = 13.5;
-            x = (rand() - 0.5) * 28;
-          }
-          pos.setXY(i, x, y);
-        }
-        pos.needsUpdate = true;
-      }
-
-      controls.update();
-      composer.render();
+    function triggerFlap(power = 1.0) {
+      if (state.energy < 8) return;
+      state.energy = Math.max(0, state.energy - 12 * power);
+      state.flapImpulse = Math.max(state.flapImpulse, power);
+      state.vel[1] += 13.5 * power;
+      state.shake = Math.max(state.shake, 0.35 * power);
+      audio.flap(power);
     }
 
-    window.addEventListener("resize", () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-      composer.setSize(window.innerWidth, window.innerHeight);
+    function resetFlight() {
+      state.pos = [bosphorusCenterX(540), 115, 540];
+      state.vel = [0, 0, -48];
+      state.yaw = 0; state.pitch = 0.02; state.roll = 0;
+      state.energy = 100;
+    }
+
+    function cycleTime() {
+      state.timePreset = (state.timePreset + 1) % 3;
+      const labels = ["Saat: Gün Batımı", "Saat: Alacakaranlık", "Saat: Gece"];
+      document.getElementById("btn-time").textContent = labels[state.timePreset];
+    }
+
+    document.getElementById("startBtn").addEventListener("click", () => {
+      audio.init();
+      state.started = true;
+      document.getElementById("intro").classList.add("hidden");
+      triggerFlap(1.3);
+    });
+    document.getElementById("btn-time").addEventListener("click", () => { audio.init(); cycleTime(); });
+    document.getElementById("btn-cam").addEventListener("click", () => {
+      state.camMode = (state.camMode + 1) % 3;
+      const names = ["Kamera: Takip", "Kamera: Sırt", "Kamera: Sinematik"];
+      document.getElementById("btn-cam").textContent = names[state.camMode];
+    });
+    document.getElementById("btn-audio").addEventListener("click", (e) => {
+      audio.init();
+      const on = audio.toggle();
+      e.target.textContent = on ? "Ses: Açık" : "Ses: Kapalı";
     });
 
-    animate();
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.floor(window.innerWidth * dpr);
+      const h = Math.floor(window.innerHeight * dpr);
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w; canvas.height = h;
+      }
+      gl.viewport(0, 0, w, h);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    // =========================================================================
+    // 5. ANA DÖNGÜ
+    // =========================================================================
+    let lastTime = performance.now();
+    let elapsed = 0;
+    let nightBlend = 0.0;
+    let hudTimer = 0;
+
+    function frame(now) {
+      const dt = Math.min((now - lastTime) * 0.001, 0.05);
+      lastTime = now;
+      elapsed += dt;
+
+      // Saat geçişi
+      const targetNight = state.timePreset === 0 ? 0.0 : (state.timePreset === 1 ? 0.52 : 1.0);
+      nightBlend = lerp(nightBlend, targetNight, dt * 2.2);
+
+      // Girdiler
+      const pitchIn = (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) - (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0);
+      const turnIn  = (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0) - (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0);
+      const boost = keys.has("ShiftLeft") || keys.has("ShiftRight");
+      const breatheFire = keys.has("KeyF");
+
+      // Ağırlık ve kanat çırpışı dinamiği
+      state.energy = Math.min(100, state.energy + dt * (boost ? 6 : 19));
+      const flapFreq = 2.6 + (boost ? 1.8 : 0) + state.flapImpulse * 2.4;
+      const prevSin = Math.sin(state.flapPhase);
+      state.flapPhase += dt * flapFreq * Math.PI * 2;
+      const curSin = Math.sin(state.flapPhase);
+      // Kanat aşağı vuruş zirvesinde doğal kaldırma
+      if (state.started && prevSin > 0.7 && curSin <= 0.7) {
+        state.vel[1] += (boost ? 7.2 : 4.4);
+        state.shake = Math.max(state.shake, 0.14);
+        if (boost) audio.flap(0.75);
+      }
+      state.flapImpulse = Math.max(0, state.flapImpulse - dt * 1.6);
+
+      // Dönüş & yatış (bank-to-turn)
+      state.yaw += turnIn * dt * 1.15;
+      const targetRoll = turnIn * 0.72;
+      state.roll = lerp(state.roll, targetRoll, dt * 4.5);
+      const targetPitch = clamp(pitchIn * 0.55 - state.vel[1] * 0.008, -0.68, 0.68);
+      state.pitch = lerp(state.pitch, targetPitch, dt * 4.0);
+
+      // İleri yön vektörü (yaw = 0 -> -Z)
+      const forward = [
+        -Math.sin(state.yaw) * Math.cos(state.pitch),
+        Math.sin(state.pitch),
+        -Math.cos(state.yaw) * Math.cos(state.pitch)
+      ];
+
+      const speedTarget = boost ? 118 : 66;
+      const gravity = 22.0; // ejderhanın ağırlığı
+      state.vel[0] = lerp(state.vel[0], forward[0] * speedTarget, dt * 2.4);
+      state.vel[2] = lerp(state.vel[2], forward[2] * speedTarget, dt * 2.4);
+      state.vel[1] = lerp(state.vel[1], forward[1] * speedTarget * 0.55 - gravity * 0.22, dt * 2.0);
+      state.vel[1] -= gravity * dt * 0.45;
+
+      state.pos[0] += state.vel[0] * dt;
+      state.pos[1] += state.vel[1] * dt;
+      state.pos[2] += state.vel[2] * dt;
+
+      // Sınırlar ve su/arazi çarpışma koruması
+      state.pos[0] = clamp(state.pos[0], -640, 640);
+      state.pos[2] = clamp(state.pos[2], -1180, 780);
+      const minFloor = Math.max(12, terrainHeight(state.pos[0], state.pos[2]) + 10);
+      if (state.pos[1] < minFloor) {
+        state.pos[1] = minFloor;
+        state.vel[1] = Math.max(state.vel[1], 14);
+        state.shake = Math.max(state.shake, 0.25);
+      }
+      state.pos[1] = Math.min(state.pos[1], 360);
+
+      // Ateş nefesi parçacıkları
+      state.fireCooldown = Math.max(0, state.fireCooldown - dt);
+      if (state.started && breatheFire && state.fireCooldown <= 0 && state.energy > 5) {
+        state.fireCooldown = 0.045;
+        state.energy = Math.max(0, state.energy - 1.4);
+        state.fireIntensity = Math.min(1.5, state.fireIntensity + 0.28);
+        const mouth = V3.add(state.pos, V3.scale(forward, 9.5));
+        const spread = [(Math.random()-0.5)*7, (Math.random()-0.5)*5, (Math.random()-0.5)*7];
+        fireParticles.push({
+          pos: mouth,
+          vel: V3.add(V3.scale(forward, 135), spread),
+          life: 0.75,
+          maxLife: 0.75
+        });
+      }
+      state.fireIntensity = Math.max(0, state.fireIntensity - dt * 1.9);
+
+      for (let i = fireParticles.length - 1; i >= 0; i--) {
+        const p = fireParticles[i];
+        p.pos = V3.add(p.pos, V3.scale(p.vel, dt));
+        p.vel[1] -= 18 * dt;
+        p.life -= dt;
+        if (p.life <= 0) fireParticles.splice(i, 1);
+      }
+
+      // Altın halka toplama
+      for (const r of rings) {
+        if (r.collected) continue;
+        const d = V3.len(V3.sub(state.pos, [r.x, r.y, r.z]));
+        if (d < 22) {
+          r.collected = true;
+          state.ringsCollected++;
+          state.energy = 100;
+          state.shake = Math.max(state.shake, 0.35);
+          audio.ringChime();
+          document.getElementById("rings-val").textContent = state.ringsCollected;
+        }
+      }
+
+      const speed = V3.len(state.vel);
+      audio.updateWind(clamp(speed / 120, 0, 1));
+
+      // Kamera
+      const shakeOffset = state.shake > 0
+        ? [(Math.random()-0.5)*state.shake*3.2, (Math.random()-0.5)*state.shake*3.2, (Math.random()-0.5)*state.shake*3.2]
+        : [0,0,0];
+      state.shake = Math.max(0, state.shake - dt * 1.6);
+
+      let camPos, camTarget;
+      if (state.camMode === 1) {
+        // Sırt kamerası
+        camPos = V3.add(state.pos, [
+          -forward[0] * 13 + shakeOffset[0],
+          6.5 + shakeOffset[1],
+          -forward[2] * 13 + shakeOffset[2]
+        ]);
+        camTarget = V3.add(state.pos, V3.scale(forward, 55));
+      } else if (state.camMode === 2) {
+        // Sinematik yörünge
+        const ang = elapsed * 0.14;
+        camPos = [
+          state.pos[0] + Math.sin(ang) * 78,
+          state.pos[1] + 28,
+          state.pos[2] + Math.cos(ang) * 78
+        ];
+        camTarget = state.pos;
+      } else {
+        // Dinamik takip kamerası
+        const distBack = 42 + (boost ? 10 : 0);
+        camPos = [
+          state.pos[0] - forward[0] * distBack + state.mouseLook[0] * 14 + shakeOffset[0],
+          state.pos[1] + 15 - state.mouseLook[1] * 8 + shakeOffset[1],
+          state.pos[2] - forward[2] * distBack + shakeOffset[2]
+        ];
+        camTarget = V3.add(state.pos, V3.scale(forward, 26));
+      }
+
+      const aspect = canvas.width / Math.max(1, canvas.height);
+      const proj = M4.perspective(62 * Math.PI / 180, aspect, 0.8, 3200);
+      const view = M4.lookAt(camPos, camTarget, [0, 1, 0]);
+      const vp = M4.multiply(proj, view);
+
+      // InvVP (yaklaşık ters matris için transpose-free ray reconstruct)
+      const invView = (() => {
+        const z = V3.norm(V3.sub(camPos, camTarget));
+        const x = V3.norm(V3.cross([0,1,0], z));
+        const y = V3.cross(z, x);
+        return new Float32Array([
+          x[0], x[1], x[2], 0,
+          y[0], y[1], y[2], 0,
+          z[0], z[1], z[2], 0,
+          camPos[0], camPos[1], camPos[2], 1
+        ]);
+      })();
+      const tanHalfFov = Math.tan((62 * Math.PI / 180) * 0.5);
+      const invProj = new Float32Array([
+        aspect * tanHalfFov, 0, 0, 0,
+        0, tanHalfFov, 0, 0,
+        0, 0, 0, -1,
+        0, 0, -1, 1
+      ]);
+      const invVP = M4.multiply(invView, invProj);
+
+      const sunDir = V3.norm([0.65, lerp(0.22, -0.18, nightBlend), -0.72]);
+      const firePos = fireParticles.length ? fireParticles[fireParticles.length - 1].pos : state.pos;
+
+      // --- Çizim ---
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LEQUAL);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+      // 1. Gökyüzü & Bulutlar
+      gl.useProgram(skyProg.prog);
+      gl.uniformMatrix4fv(skyProg.uniforms.uInvVP, false, invVP);
+      gl.uniform3fv(skyProg.uniforms.uCamPos, camPos);
+      gl.uniform3fv(skyProg.uniforms.uSunDir, sunDir);
+      gl.uniform1f(skyProg.uniforms.uTime, elapsed);
+      gl.uniform1f(skyProg.uniforms.uNight, nightBlend);
+      gl.bindVertexArray(quadMesh.vao);
+      gl.drawArrays(gl.TRIANGLES, 0, quadMesh.count);
+
+      // 2. Boğaz Suyu
+      gl.useProgram(waterProg.prog);
+      gl.uniformMatrix4fv(waterProg.uniforms.uVP, false, vp);
+      gl.uniform3fv(waterProg.uniforms.uCamPos, camPos);
+      gl.uniform3fv(waterProg.uniforms.uSunDir, sunDir);
+      gl.uniform1f(waterProg.uniforms.uTime, elapsed);
+      gl.uniform1f(waterProg.uniforms.uNight, nightBlend);
+      gl.uniform3fv(waterProg.uniforms.uFirePos, firePos);
+      gl.uniform1f(waterProg.uniforms.uFireIntensity, state.fireIntensity);
+      gl.bindVertexArray(waterMesh.vao);
+      gl.drawElements(gl.TRIANGLES, waterMesh.count, gl.UNSIGNED_INT, 0);
+
+      // 3. Arazi ve Şehir
+      gl.useProgram(meshProg.prog);
+      gl.uniformMatrix4fv(meshProg.uniforms.uVP, false, vp);
+      gl.uniform3fv(meshProg.uniforms.uCamPos, camPos);
+      gl.uniform3fv(meshProg.uniforms.uSunDir, sunDir);
+      gl.uniform1f(meshProg.uniforms.uNight, nightBlend);
+      gl.uniform1f(meshProg.uniforms.uEmissive, 0.0);
+      gl.uniform1f(meshProg.uniforms.uCityLights, smoothstep(0.25, 0.95, nightBlend));
+      gl.uniform3fv(meshProg.uniforms.uFirePos, firePos);
+      gl.uniform1f(meshProg.uniforms.uFireIntensity, state.fireIntensity);
+
+      gl.uniformMatrix4fv(meshProg.uniforms.uModel, false, M4.identity());
+      gl.bindVertexArray(terrainMesh.vao);
+      gl.drawElements(gl.TRIANGLES, terrainMesh.count, gl.UNSIGNED_INT, 0);
+
+      gl.bindVertexArray(cityMesh.vao);
+      gl.drawElements(gl.TRIANGLES, cityMesh.count, gl.UNSIGNED_INT, 0);
+
+      // 4. Altın Halkalar
+      gl.uniform1f(meshProg.uniforms.uEmissive, 0.85);
+      gl.uniform1f(meshProg.uniforms.uCityLights, 0.0);
+      gl.bindVertexArray(ringMesh.vao);
+      for (const r of rings) {
+        if (r.collected) continue;
+        const rm = M4.multiply(
+          M4.translation(r.x, r.y + Math.sin(elapsed * 2 + r.phase) * 3.0, r.z),
+          M4.fromEulerYXZ(Math.sin(r.phase) * 0.4, 0, elapsed * 0.8)
+        );
+        gl.uniformMatrix4fv(meshProg.uniforms.uModel, false, rm);
+        gl.drawElements(gl.TRIANGLES, ringMesh.count, gl.UNSIGNED_INT, 0);
+      }
+
+      // 5. Ejderha (Gövde + Kanatlar)
+      gl.uniform1f(meshProg.uniforms.uEmissive, 0.0);
+      const dragonModel = M4.multiply(
+        M4.translation(state.pos[0], state.pos[1], state.pos[2]),
+        M4.fromEulerYXZ(state.yaw, state.pitch, state.roll)
+      );
+      gl.uniformMatrix4fv(meshProg.uniforms.uModel, false, dragonModel);
+      gl.bindVertexArray(dragonMeshes.body.vao);
+      gl.drawElements(gl.TRIANGLES, dragonMeshes.body.count, gl.UNSIGNED_INT, 0);
+
+      const flapAngle = Math.sin(state.flapPhase) * (0.52 + state.flapImpulse * 0.25);
+      const wingLModel = M4.multiply(dragonModel, M4.fromEulerYXZ(0, 0, flapAngle));
+      const wingRModel = M4.multiply(dragonModel, M4.fromEulerYXZ(0, 0, -flapAngle));
+
+      gl.bindVertexArray(dragonMeshes.wingL.vao);
+      gl.uniformMatrix4fv(meshProg.uniforms.uModel, false, wingLModel);
+      gl.drawElements(gl.TRIANGLES, dragonMeshes.wingL.count, gl.UNSIGNED_INT, 0);
+
+      gl.bindVertexArray(dragonMeshes.wingR.vao);
+      gl.uniformMatrix4fv(meshProg.uniforms.uModel, false, wingRModel);
+      gl.drawElements(gl.TRIANGLES, dragonMeshes.wingR.count, gl.UNSIGNED_INT, 0);
+
+      // 6. Alev Parçacıkları
+      gl.uniform1f(meshProg.uniforms.uEmissive, 1.8);
+      gl.bindVertexArray(fireSphere.vao);
+      for (const p of fireParticles) {
+        const s = (p.life / p.maxLife) * 4.2;
+        const fm = M4.multiply(M4.translation(p.pos[0], p.pos[1], p.pos[2]), M4.scaling(s, s, s));
+        gl.uniformMatrix4fv(meshProg.uniforms.uModel, false, fm);
+        gl.drawElements(gl.TRIANGLES, fireSphere.count, gl.UNSIGNED_INT, 0);
+      }
+
+      // HUD güncelle
+      hudTimer += dt;
+      if (hudTimer > 0.08) {
+        hudTimer = 0;
+        document.getElementById("hud-speed").textContent = `${Math.round(speed * 1.4)} kt`;
+        document.getElementById("hud-alt").textContent = `${Math.max(0, Math.round(state.pos[1]))} m`;
+        document.getElementById("hud-energy").textContent = `${Math.round(state.energy)}%`;
+
+        let nearest = landmarks[0], best = 1e9;
+        for (const lm of landmarks) {
+          const d = Math.hypot(lm.x - state.pos[0], lm.z - state.pos[2]);
+          if (d < best) { best = d; nearest = lm; }
+        }
+        document.getElementById("landmark-label").textContent =
+          best < 240 ? `Yakınında: ${nearest.name}` : "Boğaz Hattı — Avrupa & Anadolu";
+      }
+
+      requestAnimationFrame(frame);
+    }
+
+    requestAnimationFrame(frame);
+  })();
   </script>
 </body>
 </html>
-
